@@ -2,6 +2,7 @@ const app = document.querySelector('#app');
 const toastNode = document.querySelector('#toast');
 
 const navItems = [
+  ['lobby', '❖', 'Create / Join'],
   ['dashboard', '⌂', 'Home'],
   ['draft', '♟', 'Draft Room'],
   ['roster', '▤', 'My Roster'],
@@ -10,87 +11,149 @@ const navItems = [
   ['settings', '☷', 'League Settings'],
 ];
 
-const draftPool = [
-  { name: 'Garrett Wilson', team: 'NYJ', pos: 'WR', adp: '36.4', bye: 12, rank: 'WR14', proj: 221.3, initials: 'GW' },
-  { name: 'Kenneth Walker III', team: 'SEA', pos: 'RB', adp: '38.1', bye: 8, rank: 'RB15', proj: 204.8, initials: 'KW' },
-  { name: 'Drake London', team: 'ATL', pos: 'WR', adp: '39.0', bye: 5, rank: 'WR16', proj: 216.0, initials: 'DL' },
-  { name: 'Lamar Jackson', team: 'BAL', pos: 'QB', adp: '40.2', bye: 7, rank: 'QB3', proj: 338.5, initials: 'LJ' },
-  { name: 'Trey McBride', team: 'ARI', pos: 'TE', adp: '42.7', bye: 8, rank: 'TE4', proj: 162.9, initials: 'TM' },
-  { name: 'DeVonta Smith', team: 'PHI', pos: 'WR', adp: '43.1', bye: 9, rank: 'WR18', proj: 188.2, initials: 'DS' },
-  { name: 'Isiah Pacheco', team: 'KC', pos: 'RB', adp: '44.0', bye: 10, rank: 'RB18', proj: 197.1, initials: 'IP' },
-];
-
-const initialLineup = [
-  { slot: 'QB', name: 'Josh Allen', initials: 'JA', detail: 'BUF · QB', matchup: 'vs MIA · Final', projected: '22.4', points: '28.6', pos: 'QB' },
-  { slot: 'RB', name: 'Bijan Robinson', initials: 'BR', detail: 'ATL · RB', matchup: '@ TB · Q3 4:12', projected: '18.1', points: '14.2', pos: 'RB' },
-  { slot: 'RB', name: 'De’Von Achane', initials: 'DA', detail: 'MIA · RB · Tap a bench player to swap', matchup: '@ BUF · Final', projected: '16.9', points: '8.3', pos: 'RB' },
-  { slot: 'WR', name: 'Ja’Marr Chase', initials: 'JC', detail: 'CIN · WR', matchup: 'vs PIT · Q2 8:40', projected: '17.6', points: '11.9', pos: 'WR' },
-  { slot: 'WR', name: 'Amon-Ra St. Brown', initials: 'AS', detail: 'DET · WR', matchup: '@ GB · 4:25 PM', projected: '16.2', points: '0.0', pos: 'WR' },
-  { slot: 'TE', name: 'Sam LaPorta', initials: 'SL', detail: 'DET · TE', matchup: '@ GB · 4:25 PM', projected: '10.4', points: '0.0', pos: 'TE' },
-  { slot: 'FLEX', name: 'Puka Nacua', initials: 'PN', detail: 'LAR · WR', matchup: 'vs SEA · Final', projected: '15.8', points: '21.3', pos: 'WR' },
-  { slot: 'K', name: 'Brandon Aubrey', initials: 'BA', detail: 'DAL · K', matchup: 'vs ATL · 8:20 PM', projected: '9.1', points: '0.0', pos: 'K' },
-  { slot: 'DEF', name: 'Steelers D/ST', initials: 'PI', detail: 'PIT · DEF', matchup: '@ CIN · Q2 8:40', projected: '7.4', points: '5.0', pos: 'DEF' },
-];
-
-const initialBench = [
-  { name: 'R. Stevenson', initials: 'RS', pos: 'RB', detail: 'NE · RB · vs IND', points: '11.2' },
-  { name: 'J. Smith-Njigba', initials: 'JS', pos: 'WR', detail: 'SEA · WR · @ LAR', points: '14.6' },
-  { name: 'Jake Ferguson', initials: 'JF', pos: 'TE', detail: 'DAL · TE · vs ATL', points: '6.3' },
-  { name: 'Jayden Daniels', initials: 'JD', pos: 'QB', detail: 'WAS · QB · Bye', points: '—' },
-  { name: 'Tank Dell', initials: 'TD', pos: 'WR', detail: 'HOU · WR · vs JAX', points: '2.0' },
-];
-
-const leagueTeams = [
-  { team: 'Gridiron Gang', owner: 'Chris B.', initials: 'GG', w: 7, l: 1, pf: 1101.2, pa: 902.4, streak: 'W4', form: 'WWLWW' },
-  { team: 'Cache Me Outside', owner: 'You', initials: 'CM', w: 6, l: 2, pf: 1042.6, pa: 941.3, streak: 'W3', form: 'LWWWW', you: true },
-  { team: 'Mahomes Alone', owner: 'Daulton R.', initials: 'MA', w: 5, l: 3, pf: 998.4, pa: 960.1, streak: 'L1', form: 'WWLWL' },
-  { team: 'Hurts Don’t It', owner: 'Alex K.', initials: 'HD', w: 5, l: 3, pf: 987.0, pa: 955.8, streak: 'W1', form: 'LWLWW' },
-  { team: 'Lamb Chops', owner: 'Maya T.', initials: 'LC', w: 4, l: 4, pf: 951.7, pa: 948.2, streak: 'L2', form: 'WWWLL' },
-  { team: 'Kupp of Joe', owner: 'Ryan P.', initials: 'KJ', w: 4, l: 4, pf: 934.9, pa: 970.5, streak: 'W2', form: 'LLLWW' },
-  { team: 'Tua Legit', owner: 'Sam W.', initials: 'TL', w: 3, l: 5, pf: 902.3, pa: 988.0, streak: 'L1', form: 'WLWWL' },
-  { team: 'Bijan Mustard', owner: 'Jordan L.', initials: 'BM', w: 3, l: 5, pf: 889.6, pa: 1001.7, streak: 'W1', form: 'LLLLW' },
-  { team: 'Waddle Waddle', owner: 'Priya S.', initials: 'WW', w: 2, l: 6, pf: 861.4, pa: 1012.9, streak: 'L3', form: 'WLLLL' },
-  { team: 'Jameson Love', owner: 'Ethan M.', initials: 'JL', w: 1, l: 7, pf: 822.0, pa: 1049.4, streak: 'L5', form: 'LLLLL' },
+const fallbackDraftPlayers = [
+  { id: '1', name: 'Josh Allen', team: 'BUF', pos: 'QB', adp: '24.2', bye: 12, rank: 'QB1', proj: 356.4 },
+  { id: '2', name: 'Bijan Robinson', team: 'ATL', pos: 'RB', adp: '11.4', bye: 12, rank: 'RB2', proj: 246.2 },
+  { id: '3', name: 'Ja’Marr Chase', team: 'CIN', pos: 'WR', adp: '8.5', bye: 12, rank: 'WR1', proj: 254.0 },
+  { id: '4', name: 'Trey McBride', team: 'ARI', pos: 'TE', adp: '42.7', bye: 11, rank: 'TE2', proj: 176.4 },
+  { id: '5', name: 'Brandon Aubrey', team: 'DAL', pos: 'K', adp: '118.5', bye: 7, rank: 'K1', proj: 148.4 },
 ];
 
 const state = {
   view: 'login',
-  authMode: 'login',
+  authMode: 'signup',
+  sessionToken: null,
+  currentUser: null,
+  leagueId: null,
+  leagueName: 'Custom Fantasy League',
+  commissionerUserId: null,
+  canEditRules: true,
+  formatMode: 'Head-to-Head',
+  maxTeams: 2,
+  maxSupportedTeams: 8,
+  maxPlayersPerTeam: 14,
+  tournamentWeeks: 3,
+  maxSupportedWeeks: 10,
+  started: false,
+  draftComplete: false,
+  currentWeek: 0,
+  availableWeeks: [0, 1, 2, 3],
+  pickNumber: 1,
+  currentTurnTeamId: null,
+  remainingSeconds: 120,
+  draftedIds: [],
+  draftHistory: [],
+  slotCounts: [1, 2, 2, 1, 1, 1, 6],
+  teams: [],
   draftFilter: 'All',
   draftQuery: '',
-  draftPlayers: [...draftPool],
+  draftPlayers: [...fallbackDraftPlayers],
+  playersLoadedFromApi: false,
   draftQueue: [],
-  drafted: [
-    { name: 'Josh Allen', pos: 'QB', team: 'Cache Me Outside', round: 'Round 1 · Pick 1.07' },
-    { name: 'Bijan Robinson', pos: 'RB', team: 'Cache Me Outside', round: 'Round 2 · Pick 2.04' },
-    { name: 'Ja’Marr Chase', pos: 'WR', team: 'Cache Me Outside', round: 'Round 3 · Pick 3.07' },
-  ],
-  pickNo: 4,
-  seconds: 42,
-  lineup: [...initialLineup],
-  bench: [...initialBench],
   watched: false,
   scoringMode: 'Half-PPR',
-  leaderboard: 'Head-to-Head Record',
-  settingsTab: 'Scoring',
   standingsMode: 'H2H Record',
-  scores: [25, 4, -2, 10, 6, 0.5, -2],
-  slots: [1, 2, 2, 1, 1, 1, 1, 6],
-  settingsSaved: true,
+  globalSearch: '',
+  selectedPlayerId: null,
+  selectedPlayerDetail: null,
+  selectedBenchIndex: null,
+  lastWeekStepDirection: null,
+  draftCompleteBannerShown: false,
 };
 
 let toastTimer;
-let draftTimer;
+let pollTimer;
+let countdownTimer;
 
-const html = (value) => String(value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const badge = (pos) => `<span class="pill pos-${html(pos)}">${html(pos)}</span>`;
-const moneyButton = (text, action, extra = '') => `<button class="btn ${extra}" data-action="${action}">${text}</button>`;
+function html(value) {
+  return String(value).replace(/[&<>"']/g, (c) => {
+    if (c === '&') {
+      return '&amp;';
+    }
+    if (c === '<') {
+      return '&lt;';
+    }
+    if (c === '>') {
+      return '&gt;';
+    }
+    if (c === '"') {
+      return '&quot;';
+    }
+    return '&#39;';
+  });
+}
+
+function badge(pos) {
+  return `<span class="pill pos-${html(pos)}">${html(pos)}</span>`;
+}
+
+function makeInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return '??';
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+function normalizePos(pos) {
+  const upper = String(pos || 'FLEX').trim().toUpperCase();
+  if (upper === 'FB') {
+    return 'RB';
+  }
+  return upper || 'FLEX';
+}
+
+function getActiveTeam() {
+  if (!state.teams.length || !state.currentUser) {
+    return null;
+  }
+  return state.teams.find((t) => String(t.ownerId) === String(state.currentUser.id)) || null;
+}
+
+function getTurnTeam() {
+  if (!state.teams.length || !state.currentTurnTeamId) {
+    return null;
+  }
+  return state.teams.find((t) => t.id === state.currentTurnTeamId) || null;
+}
+
+function getAvailableDraftPlayers() {
+  const draftedSet = new Set(state.draftedIds.map((id) => String(id)));
+  return state.draftPlayers.filter((player) => !draftedSet.has(String(player.id)));
+}
+
+function getDraftFilters() {
+  const available = getAvailableDraftPlayers();
+  const positions = Array.from(
+    new Set(available.map((player) => normalizePos(player.pos)))
+  ).filter(Boolean);
+  return ['All', ...positions];
+}
+
+function getPlayerSuggestions(queryText, limit = 6) {
+  const q = String(queryText || '').trim().toLowerCase();
+  if (!q) {
+    return state.draftPlayers.slice(0, limit);
+  }
+  return state.draftPlayers
+    .filter((p) => {
+      const haystack = `${p.name || ''} ${p.team || ''} ${p.pos || ''} ${p.id || ''}`.toLowerCase();
+      return haystack.includes(q);
+    })
+    .slice(0, limit);
+}
 
 function notify(message) {
+  if (!toastNode) {
+    return;
+  }
   toastNode.textContent = message;
   toastNode.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastNode.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => toastNode.classList.remove('show'), 3200);
 }
 
 function setView(view) {
@@ -99,23 +162,100 @@ function setView(view) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function applyServerState(serverState) {
+  if (!serverState || !serverState.league) {
+    return;
+  }
+  const wasComplete = state.draftComplete;
+  state.currentUser = serverState.user || null;
+  state.leagueId = serverState.league.leagueId || null;
+  state.leagueName = serverState.league.leagueName || 'Custom Fantasy League';
+  state.commissionerUserId = serverState.league.commissionerUserId || null;
+  state.canEditRules = Boolean(serverState.league.canEditRules);
+  state.formatMode = serverState.league.formatMode || 'Head-to-Head';
+  state.maxTeams = Number(serverState.league.maxTeams || 2);
+  state.maxSupportedTeams = Number(serverState.league.maxSupportedTeams || 8);
+  state.maxPlayersPerTeam = Number(serverState.league.maxPlayersPerTeam || 14);
+  state.tournamentWeeks = Number(serverState.league.tournamentWeeks || 3);
+  state.maxSupportedWeeks = Number(serverState.league.maxSupportedWeeks || 10);
+  state.started = Boolean(serverState.league.started);
+  state.draftComplete = Boolean(serverState.league.draftComplete);
+  state.currentWeek = Number(serverState.league.currentWeek ?? 0);
+  state.availableWeeks = serverState.league.availableWeeks || [0];
+  state.pickNumber = Number(serverState.league.pickNumber || 1);
+  state.currentTurnTeamId = serverState.league.currentTurnTeamId || null;
+  state.remainingSeconds = Number(serverState.league.remainingSeconds ?? 120);
+  state.draftedIds = serverState.league.draftedIds || [];
+  state.draftHistory = serverState.league.draftHistory || [];
+  if (Array.isArray(serverState.league.slotCounts) && serverState.league.slotCounts.length === 7) {
+    state.slotCounts = [...serverState.league.slotCounts];
+  }
+  state.teams = Array.isArray(serverState.league.teams) ? serverState.league.teams : [];
+
+  if (state.draftComplete && !wasComplete && !state.draftCompleteBannerShown) {
+    state.draftCompleteBannerShown = true;
+    notify('Everyone drafted all their players! You can now advance weeks.');
+  }
+}
+
+function authHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (state.sessionToken) {
+    headers['x-session-token'] = state.sessionToken;
+  }
+  return headers;
+}
+
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, Number(totalSeconds) || 0);
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 function sidebar() {
+  const myTeam = getActiveTeam();
+  const teamLabel = myTeam ? myTeam.name : 'No Team Joined';
+  const userName = state.currentUser ? state.currentUser.name : 'Guest';
+  const userInit = state.currentUser ? state.currentUser.initials : 'GU';
+
   return `<aside class="sidebar">
     <div class="brand"><span class="brand-mark">ϟ</span><div class="brand-copy"><div class="brand-name">CACHE MONEY</div><div class="brand-sub">Fantasy Football</div></div></div>
-    <div class="league-switcher"><div class="eyebrow">Current League</div><div class="league-name">Dragon Week League</div><div class="league-meta">Week 9 · 10 teams · H2H</div></div>
+    <div class="league-switcher"><div class="eyebrow">Active League</div><div class="league-name">${html(state.leagueName)}</div><div class="league-meta">${html(state.formatMode)} · ${state.teams.length}/${state.maxTeams} Teams · ${state.maxPlayersPerTeam}/Team</div></div>
     <div class="nav-label">Menu</div>
     <nav class="side-nav" aria-label="Main navigation">${navItems.map(([id, icon, label]) => `<button class="nav-item ${state.view === id ? 'active' : ''}" data-view="${id}" aria-current="${state.view === id ? 'page' : 'false'}"><span class="nav-icon" aria-hidden="true">${icon}</span><span class="nav-copy">${label}</span></button>`).join('')}</nav>
-    <div class="waiver-card"><div class="eyebrow">Waivers close in</div><div class="waiver-clock">1d 14h 22m</div><div class="waiver-note">3 claims pending</div></div>
-    <div class="profile"><div class="avatar">PN</div><div class="profile-copy"><div class="profile-name">Prashastha N.</div><div class="profile-team">Cache Me Outside</div></div><button class="signout" data-action="signout" aria-label="Sign out">↪</button></div>
+    <div class="waiver-card"><div class="eyebrow">Active Week</div><div class="waiver-clock">Week ${state.currentWeek} of ${state.tournamentWeeks}</div><div class="waiver-note">${state.draftComplete ? 'Draft Complete' : `${state.draftedIds.length} picks`}</div></div>
+    <div class="profile"><div class="avatar">${html(userInit)}</div><div class="profile-copy"><div class="profile-name">${html(userName)}</div><div class="profile-team">${html(teamLabel)}</div></div><button class="signout" data-action="signout" aria-label="Sign out">↪</button></div>
   </aside>`;
 }
 
 function topbar() {
-  return `<header class="topbar"><label class="search-wrap"><span class="search-icon" aria-hidden="true">⌕</span><input id="global-search" class="search-input" type="search" placeholder="Search players, teams..." aria-label="Search players and teams" value="${state.globalSearch ? html(state.globalSearch) : ''}"></label><button class="icon-button" data-action="notifications" aria-label="Notifications">♧<span class="notification-dot"></span></button><div class="avatar top-avatar">PN</div></header>`;
+  const minWeek = 0;
+  const maxWeek = state.tournamentWeeks;
+  const myTeam = getActiveTeam();
+  const suggestions = state.globalSearch.trim() ? getPlayerSuggestions(state.globalSearch, 5) : [];
+
+  return `<header class="topbar">
+    <div style="position:relative;flex:1;max-width:420px">
+      <label class="search-wrap" style="max-width:100%"><span class="search-icon" aria-hidden="true">⌕</span><input id="global-search" class="search-input" type="search" placeholder="Search players, teams..." aria-label="Search players and teams" value="${state.globalSearch ? html(state.globalSearch) : ''}"></label>
+      ${suggestions.length ? `<div style="position:absolute;top:110%;left:0;right:0;z-index:40;background:var(--surface,#171a21);border:1px solid var(--border,#2a2f3a);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;box-shadow:0 12px 28px rgba(0,0,0,0.45)">${suggestions.map((p) => `<button type="button" class="btn" style="justify-content:space-between;width:100%;text-align:left" data-action="select-player-profile" data-player-id="${html(p.id)}"><span><strong>${html(p.name)}</strong> · ${html(p.team)}</span><span class="pill">${html(normalizePos(p.pos))}</span></button>`).join('')}</div>` : ''}
+    </div>
+    <div style="display:flex;align-items:center;gap:6px">
+      <button class="btn" data-action="step-week" data-delta="-1" ${state.currentWeek <= minWeek ? 'disabled' : ''} aria-label="Previous week">◀</button>
+      <span class="pill" id="week-indicator" style="padding:6px 10px;font-weight:700">Week ${state.currentWeek} / ${maxWeek}</span>
+      <button class="btn" data-action="step-week" data-delta="1" ${state.currentWeek >= maxWeek ? 'disabled' : ''} aria-label="Next week">▶</button>
+    </div>
+    <span class="pill" style="padding:6px 10px">${html(state.currentUser ? `${state.currentUser.name} · ${myTeam ? myTeam.name : 'No Team'}` : 'Signed Out')}</span>
+    <button class="icon-button" data-action="notifications" aria-label="Notifications">♧<span class="notification-dot"></span></button>
+    <div class="avatar top-avatar">${html(state.currentUser ? state.currentUser.initials : '??')}</div>
+  </header>`;
 }
 
 function shell(content) {
-  return `<div class="app-shell">${sidebar()}<div class="workspace">${topbar()}${content}</div></div>`;
+  const completeBanner = state.draftComplete
+    ? `<div class="panel" style="margin:14px 24px 0;padding:12px 16px;border-color:#22c55e;background:rgba(34,197,94,0.12);display:flex;align-items:center;justify-content:space-between;gap:12px"><div><strong>Everyone drafted!</strong> All teams filled their ${state.maxPlayersPerTeam} roster spots. Draft timer stopped — use <strong>▶</strong> in the top bar to step from Week ${state.currentWeek} into Week 1–${state.tournamentWeeks}.</div><button class="btn btn-primary" data-action="step-week" data-delta="1" ${state.currentWeek >= state.tournamentWeeks ? 'disabled' : ''}>Advance Week →</button></div>`
+    : '';
+  return `<div class="app-shell">${sidebar()}<div class="workspace">${topbar()}${completeBanner}${content}</div></div>`;
 }
 
 function heading(title, subtitle = '') {
@@ -129,272 +269,912 @@ function metric(label, value, note, noteClass = '') {
 function playerRow(player, options = {}) {
   const action = options.action || 'noop';
   const actionText = options.actionText || '↔';
-  return `<div class="player-row ${options.highlight ? 'highlight' : ''}">${badge(player.pos)}<div><div class="player-name">${html(player.name)}</div><div class="player-detail">${html(player.detail || `${player.team} · ${player.pos}`)}</div></div><div class="player-opponent">${html(player.matchup || '')}</div><div class="player-points">${html(player.points || '')}</div><button class="row-action" data-action="${action}" ${options.index != null ? `data-index="${options.index}"` : ''} aria-label="${options.actionLabel || 'Swap player'}">${actionText}</button></div>`;
+  return `<div class="player-row ${options.highlight ? 'highlight' : ''}">${badge(player.pos)}<div><div class="player-name">${html(player.name)}</div><div class="player-detail">${html(player.detail || `${player.team} · ${player.pos}`)}</div></div><div class="player-opponent">${html(player.matchup || '')}</div><div class="player-points">${html(player.points || '')}</div><button class="row-action" data-action="${action}" ${options.playerId ? `data-player-id="${html(player.id)}"` : ''} ${options.index != null ? `data-index="${options.index}"` : ''} aria-label="${options.actionLabel || 'Swap player'}">${actionText}</button></div>`;
 }
 
-function dashboard() {
-  const starters = state.lineup.slice(0, 5).map((p) => playerRow(p, { action: 'player-details', actionText: '↗', actionLabel: `View ${p.name}` })).join('');
-  const topThree = leagueTeams.slice(0, 5).map((t, i) => `<div class="standing-mini-row"><span class="rank">${i + 1}</span><div><div class="standing-team">${html(t.team)}</div><div class="standing-owner">${html(t.owner)}</div></div><div><div class="standing-record">${t.w}–${t.l}</div><div class="standing-points">${t.pf.toLocaleString('en-US',{minimumFractionDigits:1})}</div></div></div>`).join('');
-  return shell(`${heading('Home Dashboard', 'Dragon Week League · Week 9')}
-    <section class="dash-top">
-      <article class="panel matchup">
-        <div class="matchup-status"><span class="live-dot"></span><b>LIVE</b><span>4 games in progress · 6 players left to play</span><button class="text-link" data-view="roster">View matchup →</button></div>
-        <div class="matchup-sides">
-          <div class="team-block"><div class="team-logo">CM</div><div class="team-name">Cache Me Outside</div><div class="team-record">You · 6–2</div><div class="hero-score">112.4</div><div class="team-proj">Proj 128.9</div></div>
-          <div class="versus">VS</div>
-          <div class="team-block"><div class="team-logo">MA</div><div class="team-name">Mahomes Alone</div><div class="team-record">Daulton R. · 5–3</div><div class="hero-score">98.7</div><div class="team-proj">Proj 116.2</div></div>
+const rosterSlots = [
+  ['QB', 'Quarterback'],
+  ['RB', 'Running back'],
+  ['WR', 'Wide receiver'],
+  ['TE', 'Tight end'],
+  ['FLEX', 'RB / WR / TE'],
+  ['K', 'Kicker'],
+  ['BN', 'Bench'],
+];
+
+function lobby() {
+  const myTeam = getActiveTeam();
+  const canEdit = state.canEditRules && !state.started;
+
+  const teamCards = state.teams.length
+    ? state.teams.map((t, idx) => {
+        const count = t.slots.filter((s) => s.player).length + t.bench.length;
+        return `<div class="pick-list-item">
+          <div>
+            <div class="player-name">#${idx + 1} ${html(t.name)}</div>
+            <div class="player-detail">Manager: ${html(t.ownerName)} · ${count} / ${state.maxPlayersPerTeam} drafted</div>
+          </div>
+          <span class="pill">${t.id === state.currentTurnTeamId ? 'NEXT PICK' : 'JOINED'}</span>
+        </div>`;
+      }).join('')
+    : '<div class="empty-state">No teams have joined yet. Enter a team name and click Join League.</div>';
+
+  const slotInputs = rosterSlots.map(([pos, label], i) => `<div class="slot-row">
+    ${badge(pos)}<span>${label}</span>
+    <div class="stepper">
+      <button data-adjust="slot" data-index="${i}" data-delta="-1" ${canEdit ? '' : 'disabled'} aria-label="Remove ${label}">−</button>
+      <output>${state.slotCounts[i]}</output>
+      <button data-adjust="slot" data-index="${i}" data-delta="1" ${canEdit ? '' : 'disabled'} aria-label="Add ${label}">+</button>
+    </div>
+  </div>`).join('');
+
+  return shell(`${heading('Create or Join League', state.started ? 'League has started — rules are locked' : (canEdit ? 'Changes apply immediately for the league creator until the league starts' : 'Only the league creator can edit rules'))}
+    <section class="settings-layout">
+      <article class="panel panel-pad">
+        <div class="section-head">
+          <h2 class="section-title">League Rules</h2>
+          <span class="pill">${state.started ? 'LOCKED' : (canEdit ? 'CREATOR EDITABLE' : 'READ-ONLY')}</span>
         </div>
-        <div class="winprob-label"><span>Win probability</span><span>64% – 36%</span></div><div class="progress-track"><span class="progress-you"></span><span class="progress-opponent"></span></div>
+        <div class="form-field" style="margin-top:12px">
+          <label class="field-label" for="lobby-league-name">League Name</label>
+          <input id="lobby-league-name" class="select-control" data-rule-field="leagueName" value="${html(state.leagueName)}" ${canEdit ? '' : 'disabled'}>
+        </div>
+        <div class="select-grid">
+          <label>
+            <span class="field-label">Format</span>
+            <select id="lobby-format" class="select-control" data-rule-field="formatMode" ${canEdit ? '' : 'disabled'}>
+              <option value="Head-to-Head" ${state.formatMode === 'Head-to-Head' ? 'selected' : ''}>Head-to-Head</option>
+              <option value="Tournament" ${state.formatMode === 'Tournament' ? 'selected' : ''}>Tournament</option>
+            </select>
+          </label>
+          <label>
+            <span class="field-label">Max Teams (2–${state.maxSupportedTeams})</span>
+            <select id="lobby-max-teams" class="select-control" data-rule-field="maxTeams" ${canEdit ? '' : 'disabled'}>
+              ${Array.from({ length: state.maxSupportedTeams - 1 }, (_, idx) => idx + 2).map((n) => `<option value="${n}" ${Number(state.maxTeams) === n ? 'selected' : ''}>${n} Teams</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div class="select-grid" style="margin-top:10px">
+          <label>
+            <span class="field-label">Max Players Per Team</span>
+            <input id="lobby-max-players" class="select-control" data-rule-field="maxPlayersPerTeam" type="number" min="1" max="25" value="${Number(state.maxPlayersPerTeam)}" ${canEdit ? '' : 'disabled'}>
+          </label>
+          <label>
+            <span class="field-label">Tournament / Season Weeks (1–${state.maxSupportedWeeks})</span>
+            <select id="lobby-weeks" class="select-control" data-rule-field="tournamentWeeks" ${canEdit ? '' : 'disabled'}>
+              ${Array.from({ length: state.maxSupportedWeeks }, (_, idx) => idx + 1).map((w) => `<option value="${w}" ${Number(state.tournamentWeeks) === w ? 'selected' : ''}>${w} ${w === 1 ? 'Week' : 'Weeks'}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div class="section-head" style="margin-top:16px">
+          <h3 class="section-title">Starting & Bench Slots</h3>
+          <span class="muted" style="font-size:11px">Max roster cap: ${state.maxPlayersPerTeam}</span>
+        </div>
+        <div class="slot-list">${slotInputs}</div>
+        <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+          <button class="btn btn-primary" data-action="start-league" ${state.teams.length >= 2 && !state.started ? '' : 'disabled'}>Start League & Draft</button>
+        </div>
       </article>
-      <div class="mini-stat-list"><article class="panel stat-card"><div class="stat-label">Season points</div><div class="stat-number">1,042.6</div><div class="stat-foot">↑ 2nd in league</div></article><article class="panel stat-card"><div class="stat-label">This week</div><div class="stat-number">112.4</div><div class="stat-foot">6 players left</div></article><article class="panel stat-card"><div class="stat-label">Waiver rank</div><div class="stat-number">#3</div><div class="stat-foot">3 claims pending</div></article></div>
-    </section>
-    <section class="dashboard-grid dashboard-panels">
-      <article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Your Starters</h2><button class="text-link" data-view="roster">Edit lineup →</button></div><div class="starter-list">${starters}</div></article>
-      <article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Standings</h2><button class="text-link" data-view="standings">Full table →</button></div><div class="standings-mini">${topThree}</div></article>
+      <aside class="panel panel-pad">
+        <div class="section-head">
+          <h2 class="section-title">Join League With Your Team</h2>
+          <span class="queue-count">${state.teams.length} / ${state.maxTeams} teams</span>
+        </div>
+        <div class="form-field" style="margin-top:12px">
+          <label class="field-label" for="lobby-team-name">Your Team Name</label>
+          <input id="lobby-team-name" class="select-control" placeholder="Enter your team name" value="${html(myTeam ? myTeam.name : '')}" ${state.started ? 'disabled' : ''}>
+        </div>
+        <div style="margin-bottom:16px">
+          <button class="btn btn-primary" data-action="join-league" ${state.started ? 'disabled' : ''}>${myTeam ? 'Update Team Name' : 'Join League'}</button>
+        </div>
+        <div class="section-head">
+          <h3 class="section-title">Joined Teams</h3>
+          <span class="queue-count">${state.teams.length} joined</span>
+        </div>
+        <div class="my-picks">${teamCards}</div>
+      </aside>
     </section>`);
 }
 
-function draftPickStrip() {
-  const future = [
-    { number: '4.04', player: 'DK Metcalf', team: 'Gridiron Gang', pos: 'WR' },
-    { number: '4.05', player: 'Jalen Hurts', team: 'Mahomes Alone', pos: 'QB' },
-    { number: '4.06', player: 'Travis Kelce', team: 'Hurts Don’t It', pos: 'TE' },
-  ];
-  return `<div class="pick-strip">${future.map((p) => `<div class="pick-card"><div class="pick-number">${p.number} ${badge(p.pos)}</div><div class="pick-player">${p.player}</div><div class="pick-team">${p.team}</div></div>`).join('')}<div class="pick-card on-clock-card"><div class="pick-number">4.07</div><div class="pick-player">On the clock</div><div class="pick-team">Cache Me Outside</div></div><div class="pick-card next-card"><div class="pick-number">4.08</div><div class="pick-player">Up next</div><div class="pick-team">Lamb Chops</div></div><div class="pick-card"><div class="pick-number">4.09</div><div class="pick-player">—</div><div class="pick-team">Kupp of Joe</div></div><div class="pick-card"><div class="pick-number">4.10</div><div class="pick-player">—</div><div class="pick-team">Tua Legit</div></div><div class="pick-card"><div class="pick-number">5.01</div><div class="pick-player">—</div><div class="pick-team">Tua Legit</div></div></div>`;
+function dashboard() {
+  const myTeam = getActiveTeam() || state.teams[0] || { name: 'No Team', ownerName: '—', initials: '—', wins: 0, losses: 0, currentWeekScore: { points: 0 }, seasonPoints: 0 };
+  const teamA = state.teams[0] || myTeam;
+  const teamB = state.teams[1] || myTeam;
+  const starters = (myTeam.currentWeekScore && myTeam.currentWeekScore.starters ? myTeam.currentWeekScore.starters : []).slice(0, 6);
+  const starterHtml = starters.map((s) => playerRow(
+    { id: s.id || s.slot, pos: s.pos || s.slot, name: s.name, detail: `${s.team} · Slot ${s.slot}`, points: Number(s.points || 0).toFixed(1) },
+    { action: 'select-player-profile', playerId: s.id, actionText: '↗', actionLabel: `View ${s.name}` }
+  )).join('');
+
+  const ranked = [...state.teams].sort((a, b) => (Number(b.wins || 0) - Number(a.wins || 0)) || (Number(b.seasonPoints || 0) - Number(a.seasonPoints || 0)));
+  const standingHtml = ranked.length
+    ? ranked.map((t, i) => `<div class="standing-mini-row"><span class="rank">${i + 1}</span><div><div class="standing-team">${html(t.name)}</div><div class="standing-owner">${html(t.ownerName)}</div></div><div><div class="standing-record">${Number(t.wins || 0)}–${Number(t.losses || 0)}</div><div class="standing-points">${Number(t.seasonPoints || 0).toFixed(1)} pts</div></div></div>`).join('')
+    : '<div class="empty-state">No teams in league yet.</div>';
+
+  const weekNote = state.currentWeek === 0
+    ? 'Week 0 (Pre-season / Draft — 0 pts allotted until advancing to Week 1+)'
+    : `Week ${state.currentWeek} of ${state.tournamentWeeks}`;
+
+  return shell(`${heading('Home Dashboard', `${html(state.leagueName)} · ${html(state.formatMode)} · ${weekNote}`)}
+    <section class="dash-top">
+      <article class="panel matchup">
+        <div class="matchup-status"><span class="live-dot"></span><b>WEEK ${state.currentWeek} / ${state.tournamentWeeks}</b><span>${state.currentWeek === 0 ? 'Click ▶ to start Week 1 scoring' : 'Use ◀ / ▶ in top bar to step weeks'}</span><button class="text-link" data-view="roster">View lineup →</button></div>
+        <div class="matchup-sides">
+          <div class="team-block"><div class="team-logo">${html(teamA.initials || makeInitials(teamA.name))}</div><div class="team-name">${html(teamA.name)}</div><div class="team-record">${html(teamA.ownerName)} · ${Number(teamA.wins || 0)}–${Number(teamA.losses || 0)}</div><div class="hero-score">${Number(teamA.currentWeekScore ? teamA.currentWeekScore.points : 0).toFixed(1)}</div><div class="team-proj">Season ${Number(teamA.seasonPoints || 0).toFixed(1)}</div></div>
+          <div class="versus">VS</div>
+          <div class="team-block"><div class="team-logo">${html(teamB.initials || makeInitials(teamB.name))}</div><div class="team-name">${html(teamB.name)}</div><div class="team-record">${html(teamB.ownerName)} · ${Number(teamB.wins || 0)}–${Number(teamB.losses || 0)}</div><div class="hero-score">${Number(teamB.currentWeekScore ? teamB.currentWeekScore.points : 0).toFixed(1)}</div><div class="team-proj">Season ${Number(teamB.seasonPoints || 0).toFixed(1)}</div></div>
+        </div>
+      </article>
+      <div class="mini-stat-list">
+        <article class="panel stat-card"><div class="stat-label">Season points</div><div class="stat-number">${Number(myTeam.seasonPoints || 0).toFixed(1)}</div><div class="stat-foot">${html(myTeam.name)}</div></article>
+        <article class="panel stat-card"><div class="stat-label">Week ${state.currentWeek} points</div><div class="stat-number">${Number(myTeam.currentWeekScore ? myTeam.currentWeekScore.points : 0).toFixed(1)}</div><div class="stat-foot">${state.currentWeek === 0 ? 'Pre-game week 0' : 'From weekly_stats.json'}</div></article>
+        <article class="panel stat-card"><div class="stat-label">Draft pick</div><div class="stat-number">#${state.pickNumber}</div><div class="stat-foot">${state.draftComplete ? 'Draft Complete' : `Turn: ${html(getTurnTeam() ? getTurnTeam().name : '—')}`}</div></article>
+      </div>
+    </section>
+    <section class="dashboard-grid dashboard-panels">
+      <article class="panel panel-pad"><div class="section-head"><h2 class="section-title">${html(myTeam.name)} · Week ${state.currentWeek} Starters</h2><button class="text-link" data-view="roster">Edit lineup →</button></div><div class="starter-list">${starterHtml || '<div class="empty-state">No starters drafted yet.</div>'}</div></article>
+      <article class="panel panel-pad"><div class="section-head"><h2 class="section-title">League Standings</h2><button class="text-link" data-view="standings">Full table →</button></div><div class="standings-mini">${standingHtml}</div></article>
+    </section>`);
 }
 
 function filteredDraftPlayers() {
-  const query = state.draftQuery.trim().toLowerCase();
-  return state.draftPlayers.filter((p) => (state.draftFilter === 'All' || p.pos === state.draftFilter) && (!query || `${p.name} ${p.team} ${p.pos}`.toLowerCase().includes(query)));
+  const q = state.draftQuery.trim().toLowerCase();
+  const available = getAvailableDraftPlayers();
+  const filtered = available.filter((p) => {
+    const pos = normalizePos(p.pos);
+    const matchesFilter = state.draftFilter === 'All' || pos === state.draftFilter;
+    const matchesQuery = !q || `${p.name} ${p.team} ${pos} ${p.id}`.toLowerCase().includes(q);
+    return matchesFilter && matchesQuery;
+  });
+
+  const queuedIds = new Set(state.draftQueue.map((id) => String(id)));
+  return [...filtered].sort((a, b) => {
+    const aQueued = queuedIds.has(String(a.id)) ? 1 : 0;
+    const bQueued = queuedIds.has(String(b.id)) ? 1 : 0;
+    return bQueued - aQueued;
+  });
 }
 
 function draftRows() {
   const players = filteredDraftPlayers();
-  if (!players.length) return '<div class="empty-state">No players match that search.</div>';
-  return players.map((p, i) => `<div class="draft-player ${i === 0 ? 'featured' : ''}">${badge(p.pos)}<div class="draft-identity"><div class="player-avatar" style="display:inline-grid;margin-right:10px;vertical-align:middle">${p.initials}</div><span class="player-name">${html(p.name)}</span><div class="player-detail">${html(p.team)} · ${html(p.pos)}</div></div><span class="draft-adp">ADP ${p.adp} · Bye ${p.bye}</span><span class="draft-rank">${p.rank}</span><span class="draft-projection">${p.proj.toFixed(1)}</span><button class="row-action" data-action="queue-player" data-player="${html(p.name)}" aria-label="Add ${html(p.name)} to queue">↔</button></div>`).join('');
+  if (!players.length) {
+    return '<div class="empty-state">No available players match that filter or search.</div>';
+  }
+  const queuedIds = new Set(state.draftQueue.map((id) => String(id)));
+  return players.map((p, i) => {
+    const pos = normalizePos(p.pos);
+    const initials = makeInitials(p.name);
+    const projVal = Number.isFinite(Number(p.proj)) ? Number(p.proj).toFixed(1) : '0.0';
+    const isQueued = queuedIds.has(String(p.id));
+    return `<div class="draft-player ${i === 0 ? 'featured' : ''}">${badge(pos)}<div class="draft-identity"><div class="player-avatar" style="display:inline-grid;margin-right:10px;vertical-align:middle">${html(initials)}</div><span class="player-name">${html(p.name)}</span><div class="player-detail">${html(p.team)} · ${html(pos)} · ID ${html(p.id)}${isQueued ? ' · Queued' : ''}</div></div><span class="draft-adp">ADP ${html(p.adp)} · Bye ${html(p.bye)}</span><span class="draft-rank">${html(p.rank)}</span><span class="draft-projection">${html(projVal)}</span><div style="display:flex;gap:6px"><button class="row-action" data-action="queue-player" data-player-id="${html(p.id)}" aria-label="Queue ${html(p.name)}">${isQueued ? '★' : '＋'}</button><button class="row-action" data-action="draft-specific" data-player-id="${html(p.id)}" aria-label="Draft ${html(p.name)}">✓</button></div></div>`;
+  }).join('');
 }
 
 function draft() {
   const queue = state.draftQueue.length;
-  const previous = state.drafted.slice(-3).map((p, i) => `<div class="pick-list-item">${badge(p.pos)}<div><div class="player-name">${html(p.name)}</div><div class="player-detail">${html(p.round)}</div></div><span class="pick-success">✓</span></div>`).join('');
-  const emptyCount = Math.max(0, 12 - state.drafted.length);
-  const slots = Array.from({ length: Math.min(emptyCount, 7) }, (_, i) => `<div class="pick-list-item empty-slot">${badge(['RB','WR','TE','FLEX','K','DEF','BN'][i % 7])}<div class="player-detail">Empty slot</div></div>`).join('');
-  const filters = ['All','QB','RB','WR','TE','K','DEF'];
-  return shell(`${heading('Live Draft', 'Snake draft · Round 4 of 15 · Pick 37 of 150')}
-    <section class="draft-banner"><div><div class="on-clock"><span class="live-dot"></span> &nbsp;YOU’RE ON THE CLOCK</div><h2 class="draft-pick-title">Cache Me Outside · Pick 4.07</h2><div class="draft-hint">Best available: ${html(state.draftPlayers[0]?.name || 'Draft complete')} · ${html(state.draftPlayers[1]?.name || '—')}</div></div><div class="timer-block"><div class="timer">${String(Math.floor(state.seconds / 60)).padStart(2,'0')}:${String(state.seconds % 60).padStart(2,'0')}</div><div class="timer-caption">seconds left</div></div><div class="draft-actions"><button class="btn" data-action="auto-pick">Auto-pick</button><button class="btn btn-primary" data-action="draft-player" ${state.draftPlayers.length ? '' : 'disabled'}>Draft Player</button></div></section>
-    ${draftPickStrip()}
-    <section class="draft-grid"><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Available Players</h2><span class="queue-count">Queue (${queue})</span></div><div class="section-head" style="margin-bottom:12px"><div class="filter-row">${filters.map((f) => `<button class="filter-pill ${state.draftFilter === f ? 'selected' : ''}" data-filter="${f}">${f}</button>`).join('')}</div><input class="inline-search" id="draft-search" type="search" placeholder="⌕  Search players" value="${html(state.draftQuery)}" aria-label="Search available players"></div><div class="table-head"><span>Pos</span><span>Player</span><span>ADP · Bye</span><span>Rank</span><span>Proj</span><span></span></div><div id="draft-player-rows">${draftRows()}</div></article><aside class="panel panel-pad"><div class="section-head"><h2 class="section-title">My Picks</h2><span class="queue-count">${state.drafted.length} / 15</span></div><div class="my-picks">${previous}${slots}</div></aside></section>`);
-}
+  const available = getAvailableDraftPlayers();
+  const visiblePlayers = filteredDraftPlayers();
+  const filters = getDraftFilters();
+  const turnTeam = getTurnTeam();
+  const myTeam = getActiveTeam();
+  const isMyTurn = Boolean(
+    state.started &&
+    !state.draftComplete &&
+    turnTeam &&
+    myTeam &&
+    String(turnTeam.ownerId) === String(state.currentUser && state.currentUser.id)
+  );
 
-function rosterLineup() {
-  return state.lineup.map((p, index) => `<div class="lineup-row">${badge(p.slot)}<div class="player-avatar">${p.initials}</div><div><div class="player-name">${html(p.name)}</div><div class="player-detail">${html(p.detail)}</div><div class="player-opponent">${html(p.matchup)}</div></div><div class="player-proj">${p.projected}</div><div class="player-points">${p.points}</div><button class="row-action" data-action="swap-lineup" data-index="${index}" aria-label="Swap ${html(p.name)}">↔</button></div>`).join('');
-}
+  const historyHtml = state.draftHistory.slice(-10).reverse().map((entry) => `<div class="pick-list-item">${badge(normalizePos(entry.pos))}<div><div class="player-name">${html(entry.playerName)}</div><div class="player-detail">${html(entry.teamName)} (${html(entry.ownerName)}) · Pick #${entry.pickNumber} · ${html(entry.placement)}${entry.autoPicked ? ' · Auto' : ''}</div></div><span class="pick-success">✓</span></div>`).join('');
 
-function benchRows() {
-  if (!state.bench.length) return '<div class="empty-state">Your bench is clear.</div>';
-  return state.bench.map((p, index) => `<div class="bench-row ${index === 1 ? 'ready' : ''}">${badge(p.pos)}<div><div class="player-name">${html(p.name)}</div><div class="player-detail">${html(p.detail)}</div></div><div class="bench-score">${p.points}</div><button class="btn ${index === 1 ? 'btn-primary' : ''}" data-action="start-bench" data-index="${index}">${index === 1 ? '⌃ Start' : '↔ Swap'}</button></div>`).join('');
+  const teamStatusHtml = state.teams.map((t) => {
+    const count = t.slots.filter((s) => s.player).length + t.bench.length;
+    return `<div class="pick-list-item"><div><div class="player-name">${html(t.name)}</div><div class="player-detail">Manager: ${html(t.ownerName)} · ${count} / ${state.maxPlayersPerTeam} drafted</div></div><span class="pill">${state.draftComplete ? 'DONE' : (t.id === state.currentTurnTeamId ? 'ON CLOCK' : 'WAITING')}</span></div>`;
+  }).join('');
+
+  const clockDisplay = state.draftComplete ? 'DONE' : formatClock(state.remainingSeconds);
+  const turnLabel = state.draftComplete
+    ? 'EVERYONE DRAFTED'
+    : (!state.started ? 'LEAGUE NOT STARTED' : (isMyTurn ? 'YOUR TURN TO PICK' : `WAITING ON ${html(turnTeam ? `${turnTeam.name} (${turnTeam.ownerName})` : 'NEXT TEAM')}`));
+
+  return shell(`${heading('Live Draft', `${available.length} available · ${state.draftedIds.length} drafted · ${state.draftComplete ? 'All rosters full' : `Turn: ${turnTeam ? `${turnTeam.name} (${turnTeam.ownerName})` : '—'}`}`)}
+    <section class="draft-banner">
+      <div>
+        <div class="on-clock"><span class="live-dot"></span> &nbsp;${turnLabel}</div>
+        <h2 class="draft-pick-title">${state.draftComplete ? 'Draft Complete — Ready for Week 1' : `${html(turnTeam ? turnTeam.name : 'Draft')} · Pick #${state.pickNumber}`}</h2>
+        <div class="draft-hint">Signed in as ${html(state.currentUser ? `${state.currentUser.name} (${myTeam ? myTeam.name : 'No team joined'})` : 'Guest')}</div>
+      </div>
+      <div class="timer-block">
+        <div class="timer" id="draft-countdown">${clockDisplay}</div>
+        <div class="timer-caption">${state.draftComplete ? 'Timer stopped' : '2:00 auto-pick clock'}</div>
+      </div>
+      <div class="draft-actions">
+        <button class="btn" data-action="auto-pick" ${isMyTurn ? '' : 'disabled'}>Auto-pick Now</button>
+        <button class="btn btn-primary" data-action="draft-player" ${isMyTurn ? '' : 'disabled'}>Draft Top Player</button>
+      </div>
+    </section>
+    <section class="draft-grid">
+      <article class="panel panel-pad">
+        <div class="section-head"><h2 class="section-title">Available Players (${visiblePlayers.length})</h2><span class="queue-count">Queue (${queue})</span></div>
+        <div class="section-head" style="margin-bottom:12px">
+          <div class="filter-row">${filters.map((f) => `<button class="filter-pill ${state.draftFilter === f ? 'selected' : ''}" data-filter="${html(f)}">${html(f)}</button>`).join('')}</div>
+          <input class="inline-search" id="draft-search" type="search" placeholder="⌕  Search players" value="${html(state.draftQuery)}" aria-label="Search available players">
+        </div>
+        <div class="table-head"><span>Pos</span><span>Player</span><span>ADP · Bye</span><span>Rank</span><span>Pts</span><span></span></div>
+        <div id="draft-player-rows">${draftRows()}</div>
+      </article>
+      <aside class="panel panel-pad">
+        <div class="section-head"><h2 class="section-title">League Teams</h2><span class="queue-count">${state.teams.length} / ${state.maxTeams}</span></div>
+        <div class="my-picks" style="margin-bottom:16px">${teamStatusHtml || '<div class="empty-state">No teams joined.</div>'}</div>
+        <div class="section-head"><h2 class="section-title">Draft History</h2><span class="queue-count">${state.draftHistory.length} picks</span></div>
+        <div class="my-picks">${historyHtml || '<div class="empty-state">No picks made yet.</div>'}</div>
+      </aside>
+    </section>`);
 }
 
 function roster() {
-  return shell(`${heading('My Roster', 'Cache Me Outside · Lineup locks Sun 1:00 PM ET')}
-    <section class="metric-grid">${metric('Projected','128.9','▲ 12.7 vs opponent')}${metric('Week 9 points','112.4','6 players yet to play')}${metric('Bench points','34.1','Left on your bench')}${metric('Moves left','6 / 10','Resets Wednesday 3 AM')}</section>
-    <section class="roster-layout"><article class="panel roster-main"><div class="section-head"><h2 class="section-title">Starting Lineup</h2><div style="display:flex;gap:9px"><button class="btn" data-action="add-player">+ Add Player</button><button class="btn btn-primary" data-action="save-lineup">Save Lineup</button></div></div><div class="roster-group">${rosterLineup()}</div></article><aside class="roster-side"><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Bench</h2><span class="queue-count">${state.bench.length} / 6</span></div><div class="roster-group">${benchRows()}</div></article><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Waiver Wire</h2><button class="text-link" data-view="players">See all →</button></div><div class="waiver-list"><div class="waiver-row">${badge('WR')}<div><div class="player-name">Rashod Bateman</div><div class="player-detail">BAL · WR · 41% rostered</div></div><span class="trend">+12%</span><button class="btn btn-primary" data-action="waiver-add" data-name="Rashod Bateman" data-pos="WR">+ Add</button></div><div class="waiver-row">${badge('RB')}<div><div class="player-name">Tyjae Spears</div><div class="player-detail">TEN · RB · 33% rostered</div></div><span class="trend">+9%</span><button class="btn btn-primary" data-action="waiver-add" data-name="Tyjae Spears" data-pos="RB">+ Add</button></div><div class="waiver-row">${badge('TE')}<div><div class="player-name">Cade Otton</div><div class="player-detail">TB · TE · 28% rostered</div></div><span class="trend">+6%</span><button class="btn btn-primary" data-action="waiver-add" data-name="Cade Otton" data-pos="TE">+ Add</button></div></div></article></aside></section>`);
+  const myTeam = getActiveTeam() || { name: 'No Team Joined', slots: [], bench: [], seasonPoints: 0, currentWeekScore: { points: 0 } };
+  const wkPts = Number(myTeam.currentWeekScore ? myTeam.currentWeekScore.points : 0).toFixed(1);
+  const totalDrafted = (myTeam.slots || []).filter((s) => s.player).length + (myTeam.bench || []).length;
+
+  const slotRows = (myTeam.slots || []).map((slotObj, index) => {
+    const p = slotObj.player;
+    const pts = p ? Number(
+      (myTeam.currentWeekScore && myTeam.currentWeekScore.starters && myTeam.currentWeekScore.starters[index]
+        ? myTeam.currentWeekScore.starters[index].points
+        : 0)
+    ).toFixed(1) : '0.0';
+    return `<div class="lineup-row">
+      ${badge(slotObj.slot)}
+      <div class="player-avatar">${p ? html(makeInitials(p.name)) : '—'}</div>
+      <div>
+        <div class="player-name">${p ? html(p.name) : `Empty ${html(slotObj.slot)} Slot`}</div>
+        <div class="player-detail">${p ? `${html(p.team)} · ${html(p.pos)}` : 'Draft a player to fill this slot'}</div>
+      </div>
+      <div class="player-proj">Pts ${p ? Number(p.proj || 0).toFixed(1) : '—'}</div>
+      <div class="player-points">${pts} pts</div>
+      <button class="row-action" data-action="swap-slot" data-index="${index}" aria-label="Swap slot ${html(slotObj.slot)}">↔</button>
+    </div>`;
+  }).join('');
+
+  const benchHtml = (myTeam.bench || []).length
+    ? myTeam.bench.map((bp, idx) => {
+        const selected = state.selectedBenchIndex === idx;
+        return `<div class="bench-row ${selected ? 'ready' : ''}">
+          ${badge(normalizePos(bp.pos))}
+          <div>
+            <div class="player-name">${html(bp.name)}</div>
+            <div class="player-detail">${html(bp.team)} · ${html(bp.pos)}${selected ? ' · Selected (click ↔ on matching slot)' : ''}</div>
+          </div>
+          <div class="bench-score">Pts ${Number(bp.proj || 0).toFixed(1)}</div>
+          <button class="btn ${selected ? 'btn-primary' : ''}" data-action="select-bench" data-index="${idx}">${selected ? 'Selected' : 'Select'}</button>
+        </div>`;
+      }).join('')
+    : '<div class="empty-state">No bench players yet.</div>';
+
+  return shell(`${heading('My Roster', `${html(myTeam.name)} · Week ${state.currentWeek} of ${state.tournamentWeeks} Lineup`)}
+    <section class="metric-grid">
+      ${metric(`Week ${state.currentWeek} Points`, wkPts, state.currentWeek === 0 ? 'Week 0 pre-game' : 'From weekly_stats.json')}
+      ${metric('Season Points', Number(myTeam.seasonPoints || 0).toFixed(1), `Across weeks 1–${state.tournamentWeeks}`)}
+      ${metric('Roster Count', `${totalDrafted} / ${state.maxPlayersPerTeam}`, 'League player cap')}
+      ${metric('Bench Players', `${(myTeam.bench || []).length}`, 'Bench roster')}
+    </section>
+    <section class="roster-layout">
+      <article class="panel roster-main">
+        <div class="section-head"><h2 class="section-title">Starting Lineup (Week ${state.currentWeek})</h2><button class="btn btn-primary" data-view="draft">Go to Draft Room</button></div>
+        <div class="roster-group">${slotRows}</div>
+      </article>
+      <aside class="roster-side">
+        <article class="panel panel-pad">
+          <div class="section-head"><h2 class="section-title">Bench</h2><span class="queue-count">${(myTeam.bench || []).length}</span></div>
+          <div class="roster-group">${benchHtml}</div>
+        </article>
+      </aside>
+    </section>`);
 }
 
-const weekPoints = [18.2,24.6,12.1,31.4,19.8,22.3,0,27.9,11.9];
-function chartBars() {
-  const max = 34;
-  return weekPoints.map((value, i) => `<div class="chart-column"><span class="chart-value">${value ? value.toFixed(1) : 'BYE'}</span><div class="chart-bar ${i === 3 ? 'best' : ''} ${i === 8 ? 'current' : ''}" style="height:${value ? Math.max(4, value / max * 78) : 3}%"></div><span class="chart-week">W${i + 1}</span></div>`).join('');
+function chartBars(weeksData) {
+  const entries = Array.isArray(weeksData) && weeksData.length
+    ? weeksData.slice(0, state.tournamentWeeks)
+    : Array.from({ length: state.tournamentWeeks }, (_, idx) => ({ week: idx + 1, fantasyPoints: 0 }));
+
+  const max = Math.max(25, ...entries.map((w) => Number(w.fantasyPoints || 0)));
+  return entries.map((entry, i) => {
+    const val = Number(entry.fantasyPoints || 0);
+    const isCurrent = Number(entry.week) === Number(state.currentWeek);
+    return `<div class="chart-column"><span class="chart-value">${val.toFixed(1)}</span><div class="chart-bar ${isCurrent ? 'current' : ''}" style="height:${val > 0 ? Math.max(6, (val / max) * 78) : 3}%"></div><span class="chart-week">W${entry.week || (i + 1)}</span></div>`;
+  }).join('');
+}
+
+function formatWeekStatLines(w, pos) {
+  const p = normalizePos(pos);
+  const cmp = Number(w.completions ?? w.passCompletions ?? 0);
+  const att = Number(w.attempts ?? w.passAttempts ?? 0);
+  const passYds = Number(w.passingYards ?? w.passYards ?? 0);
+  const passTds = Number(w.passingTouchdowns ?? w.passTouchdowns ?? w.passTDs ?? 0);
+  const ints = Number(w.interceptions ?? w.ints ?? 0);
+
+  const rushAtt = Number(w.rushingAttempts ?? w.rushAttempts ?? w.rushAtt ?? 0);
+  const rushYds = Number(w.rushingYards ?? w.rushYards ?? 0);
+  const rushTds = Number(w.rushingTouchdowns ?? w.rushTouchdowns ?? w.rushTDs ?? 0);
+
+  const rec = Number(w.receptions ?? 0);
+  const recYds = Number(w.receivingYards ?? w.recYards ?? 0);
+  const recTds = Number(w.receivingTouchdowns ?? w.recTouchdowns ?? w.recTDs ?? 0);
+
+  const tds = Number(w.touchdowns ?? (passTds + rushTds + recTds));
+
+  if (p === 'QB') {
+    return `Comp/Att: ${cmp}/${att} · Pass Yds: ${passYds} · Pass TDs: ${passTds} · INTs: ${ints} · Rush Yds: ${rushYds}${rushTds ? ` · Rush TDs: ${rushTds}` : ''}`;
+  }
+  if (p === 'RB') {
+    return `Rush Att: ${rushAtt} · Rush Yds: ${rushYds} · Receptions: ${rec} · Rec Yds: ${recYds} · TDs: ${tds}`;
+  }
+  return `Receptions: ${rec} · Rec Yds: ${recYds} · Rush Att: ${rushAtt} · Rush Yds: ${rushYds} · TDs: ${tds}`;
 }
 
 function playerStats() {
-  const gameLog = [
-    ['9','vs PIT','4','61','0','11.9'], ['8','@ PHI','8','118','1','27.9'], ['7','BYE','—','—','—','—'], ['6','vs NYG','6','103','1','22.3'], ['5','@ BAL','7','98','1','19.8'], ['4','vs DEN','9','164','2','31.4'], ['3','@ WAS','5','71','0','12.1'],
-  ];
-  return shell(`${heading('Player Stats', 'Ja’Marr Chase · WR · Cincinnati Bengals')}
-    <section class="panel player-profile"><div class="player-portrait">JC</div><div><div class="player-badges">${badge('WR')}<span class="pill">CIN · #1</span><span class="pill">WR3 overall</span><span class="pill">Rostered · Gridiron Gang</span></div><h2>Ja’Marr Chase</h2><div class="player-season-stats"><div class="player-season-stat"><span class="eyebrow">Season pts</span><strong class="positive">168.4</strong></div><div class="player-season-stat"><span class="eyebrow">Avg / game</span><strong>21.1</strong></div><div class="player-season-stat"><span class="eyebrow">Targets</span><strong>82</strong></div><div class="player-season-stat"><span class="eyebrow">Rec yds</span><strong>912</strong></div><div class="player-season-stat"><span class="eyebrow">TD</span><strong>8</strong></div><div class="player-season-stat"><span class="eyebrow">Snap %</span><strong>94%</strong></div></div></div><div class="player-profile-actions"><button class="btn btn-primary" data-action="trade">Propose Trade</button><button class="btn btn-ghost" data-action="watchlist">${state.watched ? '✓ On Watchlist' : 'Add to Watchlist'}</button></div></section>
-    <section class="player-analysis"><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Weekly Fantasy Points</h2><button class="text-link" data-action="scoring-toggle">${state.scoringMode}</button></div><div class="chart-legend"><span><i class="legend-dot best"></i>Best week</span><span><i class="legend-dot"></i>Game</span><span>◻ Season avg 21.1</span></div><div class="chart">${chartBars()}</div></article><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Game Log</h2><button class="text-link" data-action="full-log">Full log →</button></div><div class="game-log"><div class="log-head"><span>WK</span><span>OPP</span><span>REC</span><span>YDS</span><span>TD</span><span>PTS</span></div>${gameLog.map((r) => `<div class="log-row ${r[0] === '4' ? 'best-log' : ''}">${r.map((v) => `<span>${v}</span>`).join('')}</div>`).join('')}</div></article></section>
-    <section class="team-stat-grid"><div class="section-head"><h2 class="section-title">Team Stats · Cache Me Outside</h2><button class="text-link" data-action="compare">Compare with another team →</button></div><div class="metric-grid">${metric('Points for','1,042.6','▲ 2nd most in league')}${metric('Points against','941.3','5th toughest schedule')}${metric('Avg / week','130.3','▲ 10.5 vs league avg')}${metric('Best week','151.2','Week 4 vs Lamb Chops')}</div></section>`);
+  const fallbackPlayer = state.draftPlayers[0] || { id: '1', name: 'Player', team: 'FA', pos: 'WR' };
+  const detail = state.selectedPlayerDetail;
+  const activePlayer = detail
+    ? { id: detail.id, name: detail.name, team: detail.team || 'FA', pos: normalizePos(detail.pos) }
+    : (state.draftPlayers.find((p) => String(p.id) === String(state.selectedPlayerId)) || fallbackPlayer);
+
+  const weeksLog = detail && Array.isArray(detail.weeks) ? detail.weeks : [];
+  const suggestions = getPlayerSuggestions(state.globalSearch || state.draftQuery || activePlayer.name, 6);
+
+  const logRowsHtml = weeksLog.length
+    ? weeksLog.map((w) => {
+        const oppPrefix = w.opponent ? `${w.isHome ? 'vs' : '@'} ${w.opponent}` : '—';
+        const metaLine = [
+          w.gameId ? `Game ID: ${w.gameId}` : '',
+          `Week ${w.week}`,
+          w.date ? `Date: ${w.date}` : '',
+          oppPrefix,
+        ].filter(Boolean).join(' | ');
+        const statLine = formatWeekStatLines(w, activePlayer.pos);
+        const pts = Number(w.fantasyPoints || 0).toFixed(2);
+
+        return `<div class="pick-list-item" style="flex-direction:column;align-items:stretch;gap:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <span class="player-name" style="font-size:12px">${html(metaLine)}</span>
+            <span class="pill" style="font-weight:700">${pts} pts</span>
+          </div>
+          <div class="player-detail" style="font-size:12px;color:var(--text,#e5e7eb)">${html(statLine)}</div>
+        </div>`;
+      }).join('')
+    : '<div class="empty-state">Select a player suggestion above to load weekly game log stats.</div>';
+
+  return shell(`${heading('Players & Stats', `${html(activePlayer.name)} · ${html(activePlayer.pos)} · ${html(activePlayer.team)}`)}
+    <section class="panel panel-pad" style="margin-bottom:18px">
+      <div class="section-head"><h2 class="section-title">Search Players & Suggestions</h2><span class="queue-count">${state.draftPlayers.length} players</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        ${suggestions.map((p) => `<button class="filter-pill ${String(p.id) === String(activePlayer.id) ? 'selected' : ''}" data-action="select-player-profile" data-player-id="${html(p.id)}">${html(p.name)} (${html(normalizePos(p.pos))} · ${html(p.team)})</button>`).join('')}
+      </div>
+    </section>
+    <section class="panel player-profile"><div class="player-portrait">${html(makeInitials(activePlayer.name))}</div><div><div class="player-badges">${badge(activePlayer.pos)}<span class="pill">${html(activePlayer.team)}</span><span class="pill">ID ${html(activePlayer.id)}</span></div><h2>${html(activePlayer.name)}</h2></div><div class="player-profile-actions"><button class="btn btn-ghost" data-action="watchlist">${state.watched ? '✓ On Watchlist' : 'Add to Watchlist'}</button></div></section>
+    <section class="player-analysis"><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Weekly Fantasy Points (Weeks 1–${state.tournamentWeeks})</h2><button class="text-link" data-action="scoring-toggle">${state.scoringMode}</button></div><div class="chart">${chartBars(weeksLog)}</div></article><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Game Log (${html(activePlayer.pos)})</h2></div><div class="my-picks" style="margin-top:10px">${logRowsHtml}</div></article></section>`);
 }
 
-const scoringRules = [
-  ['Passing yards','Passing · yds per point',25], ['Passing touchdown','Passing · points',4], ['Interception thrown','Passing · points',-2], ['Rushing yards','Rushing · yds per point',10], ['Rushing or receiving TD','Rush / Rec · points',6], ['Reception','Receiving · points',0.5], ['Fumble lost','Misc · points',-2],
-];
-const rosterSlots = [['QB','Quarterback'],['RB','Running back'],['WR','Wide receiver'],['TE','Tight end'],['FLEX','RB / WR / TE'],['K','Kicker'],['DEF','Team defense'],['BN','Bench']];
-
-function tabButton(tab) {
-  return `<button class="filter-pill ${state.settingsTab === tab ? 'selected' : ''}" data-settings-tab="${tab}">${tab}</button>`;
-}
-
-function leaderboardMode() {
-  return `<article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Leaderboard Mode</h2><span class="muted" style="font-size:10px">Locked after Week 1</span></div><div class="mode-cards"><button class="mode-card ${state.leaderboard === 'Head-to-Head Record' ? 'selected' : ''}" data-leaderboard="Head-to-Head Record"><span class="radio"></span><span><span class="mode-name">Head-to-Head Record</span><div class="mode-description">Face one opponent each week. Standings rank by W–L record, with points-for as the tiebreaker.</div></span></button><button class="mode-card ${state.leaderboard === 'Total Points' ? 'selected' : ''}" data-leaderboard="Total Points"><span class="radio"></span><span><span class="mode-name">Total Points</span><div class="mode-description">Every point counts. Standings rank by cumulative season points, no weekly matchups.</div></span></button></div><div class="select-grid">${[['League size','10 teams','8 teams|10 teams|12 teams|14 teams'],['Regular season','14 weeks','13 weeks|14 weeks|15 weeks'],['Playoff teams','4 teams','4 teams|6 teams|8 teams'],['Trade deadline','Week 11','Week 9|Week 10|Week 11|Week 12']].map(([label, value, options]) => `<label><span class="field-label">${label}</span><select class="select-control" aria-label="${label}">${options.split('|').map((o) => `<option ${o === value ? 'selected' : ''}>${o}</option>`).join('')}</select></label>`).join('')}</div></article>`;
-}
-
-function scoringPanel() {
-  return `<article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Scoring Rules</h2><span class="muted" style="font-size:10px">${state.scoringMode} preset</span></div><div class="segmented" style="display:grid;grid-template-columns:repeat(4,1fr);width:100%;margin-bottom:7px">${['Standard','Half-PPR','Full PPR','Custom'].map((mode) => `<button class="${state.scoringMode === mode ? 'selected' : ''}" data-scoring-mode="${mode}">${mode}</button>`).join('')}</div><div class="scoring-list">${scoringRules.map(([name, sub], i) => `<div class="score-row"><div><div class="score-name">${name}</div><div class="score-sub">${sub}</div></div><div class="stepper"><button data-adjust="score" data-index="${i}" data-delta="-1" aria-label="Decrease ${name}">−</button><output>${state.scores[i]}</output><button data-adjust="score" data-index="${i}" data-delta="1" aria-label="Increase ${name}">+</button></div></div>`).join('')}</div></article>`;
-}
-
-function slotsPanel() {
-  return `<article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Roster Slots</h2><span class="muted" style="font-size:10px">${state.slots.reduce((a,b)=>a+b,0)} total</span></div><div class="slot-list">${rosterSlots.map(([pos, label], i) => `<div class="slot-row">${badge(pos)}<span>${label}</span><div class="stepper"><button data-adjust="slot" data-index="${i}" data-delta="-1" aria-label="Remove ${label}">−</button><output>${state.slots[i]}</output><button data-adjust="slot" data-index="${i}" data-delta="1" aria-label="Add ${label}">+</button></div></div>`).join('')}</div></article>`;
-}
-
-function settingsContent() {
-  switch (state.settingsTab) {
-    case 'Roster Slots': return `<section class="settings-layout">${slotsPanel()}<article class="panel panel-pad"><h2 class="section-title">Lineup Format</h2><p class="mode-description" style="margin:12px 0 20px">Set how many players each team starts at every position. Bench slots hold players outside your starting lineup.</p>${leaderboardMode()}</article></section>`;
-    case 'General': return `<section class="settings-layout"><article class="panel panel-pad"><div class="section-head"><h2 class="section-title">League Details</h2></div><label class="form-field"><span class="field-label">League name</span><input class="select-control" value="Dragon Week League"></label><div class="select-grid"><label><span class="field-label">League size</span><select class="select-control"><option>10 teams</option><option>12 teams</option></select></label><label><span class="field-label">Privacy</span><select class="select-control"><option>Invite only</option><option>Public</option></select></label></div><div class="settings-note">League changes apply starting next week.</div></article><article class="panel panel-pad"><h2 class="section-title">Commissioner</h2><div class="standing-mini-row" style="margin-top:12px"><div class="avatar">PN</div><div><div class="standing-team">Prashastha N.</div><div class="standing-owner">League commissioner</div></div></div></article></section>`;
-    case 'Draft': return `<section class="settings-layout"><article class="panel panel-pad"><h2 class="section-title">Draft Settings</h2><div class="select-grid">${[['Draft type','Snake draft'],['Draft date','Aug 24 · 7:00 PM'],['Pick timer','90 seconds'],['Order','Randomized']].map(([a,b])=>`<label><span class="field-label">${a}</span><select class="select-control"><option>${b}</option></select></label>`).join('')}</div></article><article class="panel panel-pad"><h2 class="section-title">Draft Room</h2><p class="mode-description" style="margin-top:12px">Managers can queue players, use auto-pick, and view the live pick order during the draft.</p><button class="btn btn-primary" style="margin-top:14px" data-view="draft">Open Draft Room</button></article></section>`;
-    case 'Playoffs': return `<section class="settings-layout"><article class="panel panel-pad"><h2 class="section-title">Playoff Format</h2><div class="select-grid">${[['Playoff teams','4 teams'],['Start week','Week 15'],['Matchup length','1 week'],['Seeding tiebreaker','Points for']].map(([a,b])=>`<label><span class="field-label">${a}</span><select class="select-control"><option>${b}</option></select></label>`).join('')}</div></article><article class="panel panel-pad"><h2 class="section-title">Playoff Bracket</h2><p class="mode-description" style="margin-top:12px">The top four teams qualify. Seeds are set by league standings when the regular season ends.</p></article></section>`;
-    case 'Members': return `<section class="panel panel-pad" style="margin-top:18px"><div class="section-head"><h2 class="section-title">League Members</h2><button class="btn btn-primary" data-action="invite">+ Invite Member</button></div><div class="standings-mini">${leagueTeams.map((t,i)=>`<div class="standing-mini-row"><div class="avatar" style="width:32px;height:32px;background:${i===1?'var(--lime)':'var(--panel-soft)'};color:${i===1?'#11140b':'var(--text)'}">${t.initials}</div><div><div class="standing-team">${t.owner}${t.you?' · You':''}</div><div class="standing-owner">${t.team}${i===0?' · Commissioner':''}</div></div><span class="muted">Active</span></div>`).join('')}</div></section>`;
-    default: return `<section>${leaderboardMode()}<div class="settings-layout">${scoringPanel()}${slotsPanel()}</div></section>`;
-  }
+function slotsPanel(canEdit) {
+  return `<article class="panel panel-pad"><div class="section-head"><h2 class="section-title">Position Slots</h2><span class="pill">${canEdit ? 'AUTO-SAVED' : 'LOCKED'}</span></div><div class="slot-list">${rosterSlots.map(([pos, label], i) => `<div class="slot-row">${badge(pos)}<span>${label}</span><div class="stepper"><button data-adjust="slot" data-index="${i}" data-delta="-1" ${canEdit ? '' : 'disabled'} aria-label="Remove ${label}">−</button><output>${state.slotCounts[i]}</output><button data-adjust="slot" data-index="${i}" data-delta="1" ${canEdit ? '' : 'disabled'} aria-label="Add ${label}">+</button></div></div>`).join('')}</div></article>`;
 }
 
 function settings() {
-  return shell(`${heading('League Settings', 'Commissioner tools · Changes apply starting next week')}<div class="settings-toolbar">${['General','Scoring','Roster Slots','Draft','Playoffs','Members'].map(tabButton).join('')}<span class="spacer"></span><button class="btn btn-ghost" data-action="discard-settings">Discard</button><button class="btn btn-primary settings-save" data-action="save-settings">${state.settingsSaved ? 'Save Changes' : 'Save Changes ·'}</button></div>${settingsContent()}`);
+  const canEdit = state.canEditRules && !state.started;
+  return shell(`${heading('League Settings', canEdit ? 'Creator controls update immediately until the league starts' : 'Locked or restricted to league creator')}
+    <section class="settings-layout">
+      ${slotsPanel(canEdit)}
+      <article class="panel panel-pad">
+        <h2 class="section-title">Mode, Teams & Length</h2>
+        <div class="form-field" style="margin-top:12px">
+          <label class="field-label" for="settings-league-name">League Name</label>
+          <input id="settings-league-name" class="select-control" data-rule-field="leagueName" value="${html(state.leagueName)}" ${canEdit ? '' : 'disabled'}>
+        </div>
+        <div class="select-grid">
+          <label>
+            <span class="field-label">Format</span>
+            <select id="settings-format" class="select-control" data-rule-field="formatMode" ${canEdit ? '' : 'disabled'}>
+              <option value="Head-to-Head" ${state.formatMode === 'Head-to-Head' ? 'selected' : ''}>Head-to-Head</option>
+              <option value="Tournament" ${state.formatMode === 'Tournament' ? 'selected' : ''}>Tournament</option>
+            </select>
+          </label>
+          <label>
+            <span class="field-label">Max Teams (2–${state.maxSupportedTeams})</span>
+            <select id="settings-max-teams" class="select-control" data-rule-field="maxTeams" ${canEdit ? '' : 'disabled'}>
+              ${Array.from({ length: state.maxSupportedTeams - 1 }, (_, idx) => idx + 2).map((n) => `<option value="${n}" ${Number(state.maxTeams) === n ? 'selected' : ''}>${n} Teams</option>`).join('')}
+            </select>
+          </label>
+        </div>
+        <div class="select-grid" style="margin-top:10px">
+          <label>
+            <span class="field-label">Max Players Per Team</span>
+            <input id="settings-max-players" class="select-control" data-rule-field="maxPlayersPerTeam" type="number" min="1" max="25" value="${Number(state.maxPlayersPerTeam)}" ${canEdit ? '' : 'disabled'}>
+          </label>
+          <label>
+            <span class="field-label">Weeks (1–${state.maxSupportedWeeks})</span>
+            <select id="settings-weeks" class="select-control" data-rule-field="tournamentWeeks" ${canEdit ? '' : 'disabled'}>
+              ${Array.from({ length: state.maxSupportedWeeks }, (_, idx) => idx + 1).map((w) => `<option value="${w}" ${Number(state.tournamentWeeks) === w ? 'selected' : ''}>${w} ${w === 1 ? 'Week' : 'Weeks'}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+      </article>
+    </section>`);
 }
 
 function standings() {
-  const rows = [...leagueTeams].sort((a,b) => state.standingsMode === 'Total Points' ? b.pf - a.pf : (b.w - a.w) || b.pf - a.pf);
-  const podium = rows.slice(0,3).map((team, i) => `<article class="panel podium-card ${team.you ? 'you' : ''}"><div class="rank-number">${i + 1}</div><div><span class="pill">${['League leader','2nd place','3rd place'][i]}</span><strong>${html(team.team)}</strong><div class="player-detail">${team.you ? 'You' : html(team.owner)} · ${team.pf.toLocaleString('en-US',{minimumFractionDigits:1})} PF</div></div><div class="record">${team.w}–${team.l}</div></article>`).join('');
-  const tableRows = rows.map((t,i) => `<tr class="${t.you ? 'you' : ''}"><td>${i + 1}</td><td><div class="team-cell"><span class="team-monogram">${t.initials}</span><div><div class="player-name">${html(t.team)}</div><div class="player-detail">${t.you ? 'You' : html(t.owner)}</div></div></div></td><td>${t.w}–${t.l}</td><td class="mono">${t.pf.toLocaleString('en-US',{minimumFractionDigits:1})}</td><td class="mono muted">${t.pa.toLocaleString('en-US',{minimumFractionDigits:1})}</td><td class="mono ${(t.pf-t.pa)>=0?'positive':'negative'}">${(t.pf-t.pa>=0?'+':'')+(t.pf-t.pa).toFixed(1)}</td><td class="mono ${(t.streak.startsWith('W')?'positive':'negative')}">${t.streak}</td><td><div class="form-pips">${t.form.split('').map(v=>`<span class="form-pip ${v==='L'?'loss':''}">${v}</span>`).join('')}</div></td></tr>${i === 3 ? '<tr class="playoff-line"><td colspan="8">────────────── &nbsp; Playoff line &nbsp; ──────────────</td></tr>' : ''}`).join('');
-  return shell(`${heading('Standings', `Dragon Week League · Ranked by ${state.standingsMode === 'Total Points' ? 'total points' : 'head-to-head record'}`)}<section class="grid-3">${podium}</section><section class="panel panel-pad" style="margin-top:22px"><div class="section-head"><h2 class="section-title">League Table</h2><div class="segmented"><button class="${state.standingsMode === 'H2H Record' ? 'selected' : ''}" data-standings-mode="H2H Record">H2H Record</button><button class="${state.standingsMode === 'Total Points' ? 'selected' : ''}" data-standings-mode="Total Points">Total Points</button></div></div><div class="table-wrap"><table class="standings-table"><thead><tr><th>#</th><th>Team</th><th>W–L</th><th>PF</th><th>PA</th><th>Diff</th><th>Streak</th><th>Last 5</th></tr></thead><tbody>${tableRows}</tbody></table></div></section>`);
+  const safeTeams = Array.isArray(state.teams) ? state.teams : [];
+  const rows = [...safeTeams].sort((a, b) => (state.standingsMode === 'Total Points'
+    ? Number(b.seasonPoints || 0) - Number(a.seasonPoints || 0)
+    : (Number(b.wins || 0) - Number(a.wins || 0)) || (Number(b.seasonPoints || 0) - Number(a.seasonPoints || 0))));
+
+  const leagueEnded = state.started && Number(state.currentWeek) >= Number(state.tournamentWeeks);
+  const winner = leagueEnded && rows.length ? rows[0] : null;
+
+  const winnerBanner = winner
+    ? `<section class="panel panel-pad" style="margin-bottom:18px;border-color:#eab308;background:rgba(234,179,8,0.14)">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div>
+            <div style="font-size:12px;font-weight:700;color:#eab308;letter-spacing:0.04em">🏆 LEAGUE FINAL RESULTS · WEEK ${state.currentWeek}/${state.tournamentWeeks}</div>
+            <h2 class="section-title" style="margin-top:4px;font-size:20px">🏆 Champion: ${html(winner.name)} (${html(winner.ownerName)})</h2>
+          </div>
+          <span class="pill" style="background:rgba(234,179,8,0.22);color:#facc15;font-weight:700;padding:8px 14px">🏆 ${Number(winner.wins || 0)}–${Number(winner.losses || 0)} · ${Number(winner.seasonPoints || 0).toFixed(1)} PTS</span>
+        </div>
+      </section>`
+    : '';
+
+  const podium = rows.slice(0, 3).map((team, i) => {
+    const isChamp = Boolean(winner && team.id === winner.id);
+    return `<article class="panel podium-card" style="${isChamp ? 'border-color:#eab308;background:rgba(234,179,8,0.12)' : ''}"><div class="rank-number">${isChamp ? '🏆' : (i + 1)}</div><div><span class="pill" style="${isChamp ? 'background:rgba(234,179,8,0.25);color:#facc15' : ''}">${isChamp ? '🏆 WINNER' : `#${i + 1}`}</span><strong>${html(team.name)}</strong><div class="player-detail">${html(team.ownerName || 'Manager')} · ${Number(team.seasonPoints || 0).toFixed(1)} pts</div></div><div class="record">${Number(team.wins || 0)}–${Number(team.losses || 0)}</div></article>`;
+  }).join('');
+
+  const tableRows = rows.length
+    ? rows.map((t, i) => {
+        const isChamp = Boolean(winner && t.id === winner.id);
+        const wkPts = Number(t.currentWeekScore ? t.currentWeekScore.points : 0).toFixed(1);
+        return `<tr style="${isChamp ? 'background:rgba(234,179,8,0.12)' : ''}"><td>${isChamp ? '🏆' : (i + 1)}</td><td><div class="team-cell"><span class="team-monogram" style="${isChamp ? 'background:#eab308;color:#111827' : ''}">${html(t.initials || makeInitials(t.name))}</span><div><div class="player-name">${isChamp ? '🏆 ' : ''}${html(t.name)} ${isChamp ? '<span class="pill" style="background:rgba(234,179,8,0.25);color:#facc15">WINNER</span>' : ''}</div><div class="player-detail">${html(t.ownerName || 'Manager')}</div></div></div></td><td>${Number(t.wins || 0)}–${Number(t.losses || 0)}</td><td class="mono">${Number(t.seasonPoints || 0).toFixed(1)}</td><td class="mono">${wkPts}</td></tr>`;
+      }).join('')
+    : `<tr><td colspan="5"><div class="empty-state">No teams have joined yet. Go to <strong>Create / Join</strong> to add teams.</div></td></tr>`;
+
+  return shell(`${heading('Standings', `${html(state.leagueName)} · ${html(state.formatMode)} · Week ${state.currentWeek} of ${state.tournamentWeeks}`)}
+    ${winnerBanner}
+    <section class="grid-3">${podium || '<div class="empty-state">No teams in league yet.</div>'}</section>
+    <section class="panel panel-pad" style="margin-top:22px">
+      <div class="section-head"><h2 class="section-title">League Table</h2><div class="segmented"><button class="${state.standingsMode === 'H2H Record' ? 'selected' : ''}" data-standings-mode="H2H Record">H2H Record</button><button class="${state.standingsMode === 'Total Points' ? 'selected' : ''}" data-standings-mode="Total Points">Total Points</button></div></div>
+      <div class="table-wrap"><table class="standings-table"><thead><tr><th>#</th><th>Team</th><th>W–L</th><th>Season Pts</th><th>Week ${state.currentWeek} Pts</th></tr></thead><tbody>${tableRows}</tbody></table></div>
+    </section>`);
 }
 
 function login() {
   const isSignup = state.authMode === 'signup';
-  return `<main class="auth-screen"><section class="auth-hero"><div class="auth-brand"><span class="brand-mark">ϟ</span><div><div class="brand-name">CACHE MONEY</div></div></div><div class="auth-copy"><div class="season-tag"><span class="live-dot"></span>2026 season is live · Week 9</div><h1>DRAFT.<br>TRASH TALK.<br>WIN THE LEAGUE.</h1><p>Build your squad, set your lineup, and watch real NFL stats move the leaderboard every Sunday. Your league, your rules.</p></div><div class="auth-highlights"><span class="highlight-chip"><b>✓</b> Live NFL stats</span><span class="highlight-chip"><b>✓</b> Snake & auction drafts</span><span class="highlight-chip"><b>✓</b> H2H or total points</span><span class="highlight-chip"><b>✓</b> Custom scoring</span></div></section><section class="auth-panel"><div class="auth-form-wrap"><h2>${isSignup ? 'Create Account' : 'Welcome Back'}</h2><p class="auth-intro">${isSignup ? 'Join your league and get your team ready for game day.' : 'Log in to manage your team and check this week’s matchup.'}</p><div class="auth-tabs"><button class="${!isSignup?'active':''}" data-auth-mode="login">Log In</button><button class="${isSignup?'active':''}" data-auth-mode="signup">Sign Up</button></div><form id="auth-form">${isSignup?'<div class="form-field"><label for="auth-name">Name</label><input id="auth-name" class="auth-input" placeholder="Your name" autocomplete="name" required></div>':''}<div class="form-field"><label for="auth-email">Email</label><input id="auth-email" class="auth-input" type="email" placeholder="you@example.com" autocomplete="email" required></div><div class="form-field"><label for="auth-password">Password</label><input id="auth-password" class="auth-input" type="password" placeholder="Enter your password" autocomplete="${isSignup?'new-password':'current-password'}" required minlength="8"></div>${isSignup?'<div class="auth-extras"><label class="check-label"><input type="checkbox" required> I agree to the league terms</label></div>':`<div class="auth-extras"><label class="check-label"><input type="checkbox" checked> Remember me</label><button type="button" class="text-link" data-action="forgot-password">Forgot password?</button></div>`}<button class="btn btn-primary auth-submit" type="submit">${isSignup?'Create Account':'Log In'}</button></form><div class="auth-divider">or</div><button class="btn btn-ghost auth-submit" data-action="google-login">Continue with Google</button><div class="auth-footer">${isSignup?'Already have an account?':'New to Cache Money?'} <button data-auth-mode="${isSignup?'login':'signup'}">${isSignup?'Log in':'Create an account'}</button></div></div></section></main>`;
+  return `<main class="auth-screen">
+    <section class="auth-hero">
+      <div class="auth-brand"><span class="brand-mark">ϟ</span><div><div class="brand-name">CACHE MONEY</div></div></div>
+      <div class="auth-copy">
+        <div class="season-tag"><n class="live-dot"></span>Week 0 Start · Up to ${state.maxSupportedWeeks} Weeks · Multi-Team Draft</div>
+        <h1>DRAFT.<br>STEP WEEKS.<br>WIN THE LEAGUE.</h1>
+        <p>Sign up or log in from any browser tab or device, choose your own team name, configure league rules if you create the league, take turns drafting on a 2-minute clock, and step forward or backward across weeks.</p>
+      </div>
+    </section>
+    <section class="auth-panel">
+      <div class="auth-form-wrap">
+        <h2>${isSignup ? 'eate Account' : 'League Sign In'}</h2>
+        <p class="auth-intro">${isSignup ? 'Create your manager account to enter the league lobby.' : 'Sign in to your manager account.'}</p>
+        <div class="auth-tabs">
+          <button class="${isSignup ? 'active' : ''}" data-auth-mode="signup">Sign Up</button>
+          <button class="${!isSignup ? 'active' : ''}" data-auth-mode="login">Log In</button>
+        </div>
+        <form id="auth-form">
+          ${isSignup ? '<div class="form-field"><label for="auth-name">Your Name</label><input id="auth-name" class="auth-input" placeholder="Your name" required></div>' : ''}
+          <div class="form-field"><label for="auth-email">Email</label><input id="auth-email" class="auth-input" type="email" placeholder="you@example.com" required></div>
+          <div class="form-field"><label for="auth-password">Password</label><input id="auth-password" class="auth-input" type="password" placeholder="Password" required></div>
+          <button class="btn btn-primary auth-submit" type="submit">${isSignup ? 'Create Account' : 'Log In'}</button>
+        </form>
+      </div>
+    </section>
+  </main>`;
 }
 
 function render() {
-  if (state.view === 'login') app.innerHTML = login();
-  else if (state.view === 'dashboard') app.innerHTML = dashboard();
-  else if (state.view === 'draft') app.innerHTML = draft();
-  else if (state.view === 'roster') app.innerHTML = roster();
-  else if (state.view === 'players') app.innerHTML = playerStats();
-  else if (state.view === 'settings') app.innerHTML = settings();
-  else app.innerHTML = standings();
-  if (state.view === 'draft') startDraftTimer();
-  else clearInterval(draftTimer);
-}
-
-function startDraftTimer() {
-  clearInterval(draftTimer);
-  draftTimer = setInterval(() => {
-    if (state.view !== 'draft') return clearInterval(draftTimer);
-    state.seconds = state.seconds > 0 ? state.seconds - 1 : 90;
-    const timer = document.querySelector('.timer');
-    if (timer) timer.textContent = `${String(Math.floor(state.seconds / 60)).padStart(2,'0')}:${String(state.seconds % 60).padStart(2,'0')}`;
-  }, 1000);
+  if (!app) {
+    return;
+  }
+  if (state.view === 'login') {
+    app.innerHTML = login();
+  } else if (state.view === 'lobby') {
+    app.innerHTML = lobby();
+  } else if (state.view === 'dashboard') {
+    app.innerHTML = dashboard();
+  } else if (state.view === 'draft') {
+    app.innerHTML = draft();
+  } else if (state.view === 'roster') {
+    app.innerHTML = roster();
+  } else if (state.view === 'players') {
+    app.innerHTML = playerStats();
+  } else if (state.view === 'settings') {
+    app.innerHTML = settings();
+  } else {
+    app.innerHTML = standings();
+  }
 }
 
 function updateDraftRows() {
   const target = document.querySelector('#draft-player-rows');
-  if (target) target.innerHTML = draftRows();
-}
-
-function draftPlayer(player) {
-  const idx = state.draftPlayers.findIndex((p) => p.name === player);
-  if (idx < 0) return;
-  const picked = state.draftPlayers.splice(idx, 1)[0];
-  state.drafted.push({ name: picked.name, pos: picked.pos, team: 'Cache Me Outside', round: `Round 4 · Pick 4.${String(state.pickNo).padStart(2,'0')}` });
-  state.pickNo += 1;
-  state.seconds = 90;
-  render();
-  notify(`${picked.name} drafted to Cache Me Outside`);
-}
-
-function swapBenchToLineup(benchIndex, lineIndex = -1) {
-  const benchPlayer = state.bench[benchIndex];
-  if (!benchPlayer) return;
-  const targetIndex = lineIndex >= 0 ? lineIndex : state.lineup.findIndex((p) => p.pos === benchPlayer.pos);
-  if (targetIndex < 0) return notify(`No ${benchPlayer.pos} slot is available to swap.`);
-  const [outgoing] = state.lineup.splice(targetIndex, 1, { ...benchPlayer, slot: state.lineup[targetIndex].slot, detail: benchPlayer.detail, matchup: 'Lineup update · Ready', projected: '—' });
-  state.bench.splice(benchIndex, 1, { name: outgoing.name, initials: outgoing.initials, pos: outgoing.pos, detail: outgoing.detail, points: outgoing.points });
-  render();
-  notify(`${benchPlayer.name} moved into your lineup`);
-}
-
-function doAction(action, element) {
-  switch (action) {
-    case 'notifications': notify('You’re all caught up.'); break;
-    case 'signout': setView('login'); notify('You’ve signed out of this demo.'); break;
-    case 'forgot-password': notify('Password reset will be available when authentication is connected.'); break;
-    case 'google-login': setView('dashboard'); notify('Demo mode · Google sign-in is not connected yet.'); break;
-    case 'save-lineup': notify('Lineup saved in this demo.'); break;
-    case 'auto-pick': if (state.draftPlayers[0]) draftPlayer(state.draftPlayers[0].name); break;
-    case 'draft-player': if (state.draftPlayers[0]) draftPlayer(state.draftPlayers[0].name); break;
-    case 'queue-player': {
-      const name = element.dataset.player;
-      state.draftQueue = state.draftQueue.includes(name) ? state.draftQueue.filter((n) => n !== name) : [...state.draftQueue, name];
-      render();
-      notify(`${name} ${state.draftQueue.includes(name) ? 'added to' : 'removed from'} your queue`);
-      break;
-    }
-    case 'start-bench': swapBenchToLineup(Number(element.dataset.index)); break;
-    case 'swap-lineup': {
-      const lineIndex = Number(element.dataset.index);
-      const pos = state.lineup[lineIndex]?.pos;
-      const benchIndex = state.bench.findIndex((p) => p.pos === pos);
-      if (benchIndex >= 0) swapBenchToLineup(benchIndex, lineIndex);
-      else notify(`No bench ${pos} is available to swap.`);
-      break;
-    }
-    case 'waiver-add': {
-      if (state.bench.length >= 6) return notify('Your bench is full. Drop a player before adding another.');
-      state.bench.push({ name: element.dataset.name, initials: element.dataset.name.split(' ').map((x) => x[0]).join('').slice(0,2), pos: element.dataset.pos, detail: `FA · ${element.dataset.pos} · Added from waivers`, points: '—' });
-      render();
-      notify(`${element.dataset.name} added to your bench`);
-      break;
-    }
-    case 'add-player': setView('players'); notify('Choose a player to add to your roster.'); break;
-    case 'watchlist': state.watched = !state.watched; render(); notify(state.watched ? 'Ja’Marr Chase added to your watchlist' : 'Removed from your watchlist'); break;
-    case 'trade': notify('Trade proposals will be available when league actions are connected.'); break;
-    case 'full-log': notify('Showing the latest available game log.'); break;
-    case 'compare': notify('Team comparisons are coming soon.'); break;
-    case 'scoring-toggle': state.scoringMode = state.scoringMode === 'Half-PPR' ? 'Full PPR' : 'Half-PPR'; render(); break;
-    case 'save-settings': state.settingsSaved = true; notify('League settings saved in this demo.'); render(); break;
-    case 'discard-settings': state.settingsSaved = true; notify('Unsaved changes discarded.'); render(); break;
-    case 'invite': notify('Member invitations will be available when league accounts are connected.'); break;
-    case 'player-details': setView('players'); break;
+  if (target) {
+    target.innerHTML = draftRows();
   }
 }
 
-app.addEventListener('click', (event) => {
+async function syncLeagueRulesToServer(overrides = {}) {
+  if (!state.canEditRules || state.started) {
+    return;
+  }
+
+  const payload = {
+    leagueName: overrides.leagueName !== undefined ? overrides.leagueName : state.leagueName,
+    formatMode: overrides.formatMode !== undefined ? overrides.formatMode : state.formatMode,
+    maxTeams: overrides.maxTeams !== undefined ? overrides.maxTeams : state.maxTeams,
+    maxPlayersPerTeam: overrides.maxPlayersPerTeam !== undefined ? overrides.maxPlayersPerTeam : state.maxPlayersPerTeam,
+    tournamentWeeks: overrides.tournamentWeeks !== undefined ? overrides.tournamentWeeks : state.tournamentWeeks,
+    slotCounts: overrides.slotCounts !== undefined ? overrides.slotCounts : state.slotCounts,
+  };
+
+  try {
+    const res = await fetch('/api/league/create', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || 'Could not update league rules.');
+      return;
+    }
+    applyServerState(data.state);
+    render();
+  } catch (err) {
+    notify('Failed to sync league rules.');
+  }
+}
+
+async function openPlayerProfile(playerId) {
+  const targetId = playerId || (state.draftPlayers[0] && state.draftPlayers[0].id) || '1';
+  state.selectedPlayerId = String(targetId);
+  state.view = 'players';
+  render();
+
+  try {
+    const res = await fetch(`/api/players/${encodeURIComponent(state.selectedPlayerId)}/gamelog`);
+    if (res.ok) {
+      const data = await res.json();
+      state.selectedPlayerDetail = data;
+      render();
+    }
+  } catch (err) {
+    console.warn('Could not fetch player gamelog:', err);
+  }
+}
+
+async function loginWithCredentials(email, password, mode = 'login', name = '') {
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, mode, name }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || 'Authentication failed.');
+      return;
+    }
+    state.sessionToken = data.token;
+    applyServerState(data.state);
+    setView('lobby');
+    notify(`Signed in as ${state.currentUser.name}`);
+  } catch (err) {
+    notify('Could not reach server to authenticate.');
+  }
+}
+
+async function performDraftPick(playerId, autoPick = false) {
+  if (state.draftComplete) {
+    notify('Everyone has finished drafting all their players!');
+    return;
+  }
+
+  let targetId = playerId || null;
+  if (!targetId && !autoPick && state.draftQueue.length > 0) {
+    const availableIds = new Set(getAvailableDraftPlayers().map((p) => String(p.id)));
+    const queuedAvailable = state.draftQueue.find((id) => availableIds.has(String(id)));
+    if (queuedAvailable) {
+      targetId = queuedAvailable;
+    }
+  }
+
+  try {
+    const res = await fetch('/api/draft/pick', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ playerId: targetId, autoPick: autoPick }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || 'Could not make pick.');
+      return;
+    }
+    if (targetId) {
+      state.draftQueue = state.draftQueue.filter((id) => String(id) !== String(targetId));
+    }
+    applyServerState(data.state);
+    render();
+    if (data.draftComplete || state.draftComplete) {
+      notify('Everyone drafted all their players! Timer stopped.');
+    } else {
+      notify(`${data.picked.name} drafted (${data.placement})`);
+    }
+  } catch (err) {
+    notify('Draft request failed.');
+  }
+}
+
+async function stepWeek(delta) {
+  const dir = Number(delta);
+  try {
+    const res = await fetch('/api/week/step', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ delta: dir }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || 'Could not step week.');
+      return;
+    }
+    state.lastWeekStepDirection = dir < 0 ? 'back' : 'forward';
+    applyServerState(data.state);
+    render();
+    notify(`Now at Week ${state.currentWeek} of ${state.tournamentWeeks}`);
+  } catch (err) {
+    notify('Week step request failed.');
+  }
+}
+
+async function swapSlotWithSelectedBench(slotIndex) {
+  if (state.selectedBenchIndex === null || state.selectedBenchIndex === undefined) {
+    notify('Select a bench player first, then click ↔ on a matching slot.');
+    return;
+  }
+  try {
+    const res = await fetch('/api/roster/swap', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        slotIndex: Number(slotIndex),
+        benchIndex: Number(state.selectedBenchIndex),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      notify(data.error || 'ap not allowed.');
+      return;
+    }
+    state.selectedBenchIndex = null;
+    applyServerState(data.state);
+    render();
+    notify(`Lineup updated for Week ${state.currentWeek}`);
+  } catch (err) {
+    notify('Lineup swap failed.');
+  }
+}
+
+async function doAction(action, element) {
+  if (action === 'notifications') {
+    notify(`Week ${state.currentWeek} / ${state.tournamentWeeks} · Pick #${state.pickNumber}`);
+  } else if (action === 'signout') {
+    try {
+      await fetch('/api/auth/logout', { metho: 'POST', headers: authHeaders() });
+    } catch (err) {
+      console.warn('Logout error:', err);
+    }
+    state.sessionToken = null;
+    state.currentUser = null;
+    setView('login');
+    notify('Signed out.');
+  } else if (action === 'step-week') {
+    await stepWeek(Number(element.dataset.delta));
+  } else if (action === 'join-league') {
+    const teamInput = document.querySelector('#lobby-team-name');
+    const teamName = teamInput ? teamInput.value.trim() : '';
+    try {
+      const res = await fetch('/api/league/join', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ teamName: teamName }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || 'Could not join league.');
+        return;
+      }
+      applyServerState(data.state);
+      render();
+      notify(`Joined "${state.leagueName}" with team "${teamName}"`);
+    } catch (err) {
+      notify('Join league failed.');
+    }
+  } else if (action === 'start-league') {
+    try {
+      const res = await fetch('/api/league/start', { method: 'POST', headers: authHeaders() });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || 'Could not start league.');
+        return;
+      }
+      applyServerState(data.state);
+      setView('draft');
+      notify('League started at Week 0 — rules are now locked');
+    } catch (err) {
+      notify('Start league failed.');
+    }
+  } else if (action === 'auto-pick') {
+    await performDraftPick(null, true);
+} else if (action === 'draft-player') {
+    await performDraftPick(null, false);
+  } else if (action === 'draft-specific') {
+    await performDraftPick(element.dataset.playerId, false);
+  } else if (action === 'queue-player') {
+    const id = String(element.dataset.playerId);
+    const exists = state.draftQueue.includes(id);
+    state.draftQueue = exists ? state.draftQueue.filter((x) => x !== id) : [...state.draftQueue, id];
+    render();
+    notify(`${exists ? 'Removed from' : 'Added to'} your queue`);
+  } else if (action === 'select-bench') {
+    const idx = Number(element.dataset.index);
+    state.selectedBenchIndex = state.selectedBenchIndex === idx ? null : idx;
+    render();
+  } else if (action === 'swap-slot') {
+    await swapSlotWithSelectedBench(Number(element.dataset.index));
+  } else if (action === 'watchlist') {
+    state.watched = !state.watched;
+    render();
+    notify(state.watched ? 'Added to watchlist' : 'Removed from watchlist');
+  } else if (action === 'scoring-toggle') {
+    state.scoringMode = state.scoringMode === 'Half-PPR' ? 'Full PPR' : 'Half-PPR';
+    render();
+  } else if (action === 'select-player-profile') {
+    await openPlayerProfile(element.dataset.playerId);
+  }
+}
+
+async function pollServerState() {
+  try {
+    const stateRes = await fetch('/api/state', { headers: authHeaders() });
+    if (stateRes.ok) {
+      const sData = await stateRes.json();
+      const prevPick = state.pickNumber;
+      const prevWeek = state.currentWeek;
+      const prevStarted = state.started;
+      const prevComplete = state.draftComplete;
+      const prevTeamCount = state.teams.length;
+      const prevTurn = state.currentTurnTeamId;
+      applyServerState(sData);
+
+      if (
+        state.view !== 'login' &&
+        (prevPick !== state.pickNumber ||
+          prevWeek !== state.currentWeek ||
+          prevStarted !== state.started ||
+          prevComplete !== state.draftComplete ||
+          prevTeamCount !== state.teams.length ||
+          prevTurn !== state.currentTurnTeamId)
+      ) {
+        render();
+      }
+    }
+  } catch (err) {
+    console.warn('Polling /api/state failed:', err);
+  }
+}
+
+async function hydrateInitialData() {
+  await pollServerState();
+
+  try {
+    const draftRes = await fetch('/api/draft-board');
+    if (draftRes.ok) {
+      const draftData = await draftRes.json();
+      if (Array.isArray(draftData.players) && draftData.players.length > 0) {
+        state.draftPlayers = draftData.players;
+        state.playersLoadedFromApi = true;
+        if (!state.selectedPlayerId) {
+          state.selectedPlayerId = String(draftData.players[0].id);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load /api/draft-board:', err);
+  }
+
+  render();
+}
+
+app.addEventListener('click', async (event) => {
   const view = event.target.closest('[data-view]');
-  if (view) return setView(view.dataset.view);
+  if (view) {
+    if (view.dataset.view === 'players') {
+      await openPlayerProfile(state.selectedPlayerId);
+      return;
+    }
+    setView(view.dataset.view);
+    return;
+  }
   const authMode = event.target.closest('[data-auth-mode]');
-  if (authMode) { state.authMode = authMode.dataset.authMode; render(); return; }
-  const filter = event.target.closest('[data-filter]');
-  if (filter) { state.draftFilter = filter.dataset.filter; render(); return; }
-  const settingTab = event.target.closest('[data-settings-tab]');
-  if (settingTab) { state.settingsTab = settingTab.dataset.settingsTab; render(); return; }
-  const leaderboard = event.target.closest('[data-leaderboard]');
-  if (leaderboard) { state.leaderboard = leaderboard.dataset.leaderboard; state.settingsSaved = false; render(); return; }
-  const scoring = event.target.closest('[data-scoring-mode]');
-  if (scoring) { state.scoringMode = scoring.dataset.scoringMode; state.settingsSaved = false; render(); return; }
-  const mode = event.target.closest('[data-standings-mode]');
-  if (mode) { state.standingsMode = mode.dataset.standingsMode; render(); return; }
-  const adjust = event.target.closest('[data-adjust]');
-  if (adjust) {
-    const type = adjust.dataset.adjust;
-    const index = Number(adjust.dataset.index);
-    const target = type === 'score' ? state.scores : state.slots;
-    const min = type === 'slot' && index !== 7 ? 0 : -Infinity;
-    target[index] = Math.max(min, target[index] + Number(adjust.dataset.delta) * (type === 'score' && index === 5 ? 0.5 : 1));
-    state.settingsSaved = false;
+  if (authMode) {
+    state.authMode = authMode.dataset.authMode;
     render();
     return;
   }
+  const filter = event.target.closest('[data-filter]');
+  if (filter) {
+    state.draftFilter = filter.dataset.filter;
+    render();
+    return;
+  }
+  const mode = event.target.closest('[data-standings-mode]');
+  if (mode) {
+    state.standingsMode = mode.dataset.standingsMode;
+    render();
+    return;
+  }
+  const adjust = event.target.closest('[data-adjust]');
+  if (adjust) {
+    if (!state.canEditRules || state.started) {
+      notify('Only the league creator can edit rules before the league starts.');
+      return;
+    }
+    const index = Number(adjust.dataset.index);
+    const nextVal = Math.max(0, state.slotCounts[index] + Number(adjust.dataset.delta));
+    const nextSlots = [...state.slotCounts];
+    nextSlots[index] = nextVal;
+    state.slotCounts = nextSlots;
+    await syncLeagueRulesToServer({ slotCounts: nextSlots });
+    return;
+  }
   const action = event.target.closest('[data-action]');
-  if (action) doAction(action.dataset.action, action);
+  if (action) {
+    await doAction(action.dataset.action, action);
+  }
 });
 
-app.addEventListener('submit', (event) => {
+app.addEventListener('change', async (event) => {
+  const field = event.target.dataset.ruleField;
+  if (!field || !state.canEditRules || state.started) {
+    return;
+  }
+  if (field === 'leagueName') {
+    await syncLeagueRulesToServer({ leagueName: event.target.value.trim() });
+  } else if (field === 'formatMode') {
+    await syncLeagueRulesToServer({ formatMode: event.target.value });
+  } else if (field === 'maxTeams') {
+    await syncLeagueRulesToServer({ maxTeams: Number(event.target.value) });
+  } else if (field === 'maxPlayersPerTeam') {
+    await syncLeagueRulesToServer({ maxPlayersPerTeam: Number(event.target.value) });
+  } else if (field === 'tournamentWeeks') {
+    await syncLeagueRulesToServer({ tournamentWeeks: Number(event.target.value) });
+  }
+});
+
+app.addEventListener('submit', async (event) => {
   if (event.target.id === 'auth-form') {
     event.preventDefault();
-    if (!event.target.reportValidity()) return;
-    setView('dashboard');
-    notify(`Welcome to Cache Money${state.authMode === 'signup' ? ' — your account is ready' : ' — demo mode'}.`);
+    if (!event.target.reportValidity()) {
+      return;
+    }
+    const email = document.querySelector('#auth-email').value.trim();
+    const password = document.querySelector('#auth-password').value;
+    const nameNode = document.querySelector('#auth-name');
+    const name = nameNode ? nameNode.value.trim() : '';
+    await loginWithCredentials(email, password, state.authMode, name);
   }
 });
 
@@ -402,16 +1182,51 @@ app.addEventListener('input', (event) => {
   if (event.target.id === 'draft-search') {
     state.draftQuery = event.target.value;
     updateDraftRows();
+  } else if (event.target.id === 'global-search') {
+    state.globalSearch = event.target.value;
+    if (state.view === 'players') {
+      render();
+    } else {
+      const header = document.querySelector('.topbar');
+      if (header) {
+        const currentInput = header.querySelector('#global-search');
+        const selStart = currentInput ? currentInput.selectionStart : null;
+        const selEnd = currentInput ? currentInput.selectionEnd : null;
+        header.outerHTML = topbar();
+        const nextInput = document.querySelector('#global-search');
+        if (nextInput) {
+          nextInput.focus();
+          if (selStart !== null && selEnd !== null) {
+            nextInput.setSelectionRange(selStart, selEnd);
+          }
+        }
+      }
+    }
   }
 });
 
-app.addEventListener('keydown', (event) => {
+app.addEventListener('keydown', async (event) => {
   if (event.target.id === 'global-search' && event.key === 'Enter') {
+    event.preventDefault();
     state.globalSearch = event.target.value;
-    state.draftQuery = event.target.value;
-    setView('players');
-    notify(state.globalSearch ? `Showing player stats related to “${state.globalSearch}”` : 'Player stats');
+    const matches = getPlayerSuggestions(state.globalSearch, 1);
+    await openPlayerProfile(matches[0] ? matches[0].id : state.selectedPlayerId);
   }
 });
+
+countdownTimer = setInterval(() => {
+  if (state.started && !state.draftComplete && state.currentTurnTeamId && state.remainingSeconds > 0) {
+    state.remainingSeconds -= 1;
+    const clockNode = document.querySelector('#draft-countdown');
+    if (clockNode) {
+      clockNode.textContent = formatClock(state.remainingSeconds);
+    }
+  }
+}, 1000);
+
+pollTimer = setInterval(() => {
+  pollServerState();
+}, 2500);
 
 render();
+hydrateInitialData();
