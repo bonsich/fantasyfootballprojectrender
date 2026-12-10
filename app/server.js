@@ -14,6 +14,7 @@ const gamesInfoPath = path.join(__dirname, '..', 'games_info.json');
 const DRAFT_TIMER_SECONDS = 120;
 const MAX_SUPPORTED_WEEKS = 10;
 const MAX_TEAMS = 8;
+const initialSlotCounts = [1, 2, 2, 1, 1, 1, 6];
 
 app.use(express.json());
 
@@ -87,12 +88,18 @@ function loadPlayersFromCsv() {
       [row.first_name, row.last_name].filter(Boolean).join(' ') ||
       `Player ${index + 1}`;
 
-    const rawPos = (row.position || row.pos || row.sleeper_position || row.fantasy_position || 'FLEX').toUpperCase();
+    const rawPos = (
+      row.position ||
+      row.pos ||
+      row.sleeper_position ||
+      row.fantasy_position ||
+      'FLEX'
+    ).toUpperCase();
     const position = rawPos === 'FB' ? 'RB' : rawPos;
     const team = (row.team || row.team_abbr || row.nfl_team || 'FA').toUpperCase();
     const id = row.espn_id || row.player_id || row.id || row.sleeper_id || `csv-${index + 1}`;
     const bye = row.bye_week || row.bye || '—';
-    const adp = row.adp || row.search_rank || (index + 1);
+    const adp = row.adp || row.search_rank || index + 1;
     const proj = Number(row.proj || row.projected_points || row.points || 0);
 
     return {
@@ -111,6 +118,43 @@ function loadPlayersFromCsv() {
   });
 }
 
+function calculateKickerFantasyPoints(stats) {
+  const fg0to39 = Number(stats.fg0to39 || 0);
+  const fg40to49 = Number(stats.fg40to49 || 0);
+  const fg50plus = Number(stats.fg50plus || 0);
+  const fgMade = Number(stats.fieldGoalsMade || 0);
+  const fgAtt = Number(stats.fieldGoalsAttempted || 0);
+  const xpMade = Number(stats.extraPointsMade || 0);
+  const xpAtt = Number(stats.extraPointsAttempted || 0);
+  const longFg = Number(stats.longFieldGoal || 0);
+
+  let points = 0;
+  const bucketedFgs = fg0to39 + fg40to49 + fg50plus;
+
+  if (bucketedFgs > 0) {
+    points += fg0to39 * 3;
+    points += fg40to49 * 4;
+    points += fg50plus * 5;
+  } else if (fgMade > 0) {
+    if (longFg >= 50) {
+      points += 5 + (fgMade - 1) * 3;
+    } else if (longFg >= 40) {
+      points += 4 + (fgMade - 1) * 3;
+    } else {
+      points += fgMade * 3;
+    }
+  }
+
+  points += xpMade * 1;
+
+  const missedFgs = Math.max(0, fgAtt - (bucketedFgs > 0 ? bucketedFgs : fgMade));
+  const missedXps = Math.max(0, xpAtt - xpMade);
+  points -= missedFgs * 1;
+  points -= missedXps * 1;
+
+  return Number(points.toFixed(2));
+}
+
 function buildMergedDraftPlayers() {
   const csvPlayers = loadPlayersFromCsv();
   const draftBoard = readJsonFile(draftBoardPath, []);
@@ -126,16 +170,21 @@ function buildMergedDraftPlayers() {
 
   const posCounts = {};
   const merged = draftBoard.map((entry, index) => {
-    const espnId = String(entry.espnId);
+    const espnId = String(entry.espnId || entry.id || index + 1);
     const csvMeta = csvByEspnId.get(espnId) || {};
-    const rawPos = String(entry.position || csvMeta.pos || 'FLEX').toUpperCase();
+    const rawPos = String(entry.position || entry.pos || csvMeta.pos || 'FLEX').toUpperCase();
     const pos = rawPos === 'FB' ? 'RB' : rawPos;
 
     posCounts[pos] = (posCounts[pos] || 0) + 1;
 
-    const seasonPoints = entry.seasonTotals && Number.isFinite(Number(entry.seasonTotals.fantasyPoints))
-      ? Number(entry.seasonTotals.fantasyPoints)
-      : 0;
+    let seasonPoints =
+      entry.seasonTotals && Number.isFinite(Number(entry.seasonTotals.fantasyPoints))
+        ? Number(entry.seasonTotals.fantasyPoints)
+        : 0;
+
+    if (pos === 'K' && seasonPoints === 0 && entry.seasonTotals) {
+      seasonPoints = calculateKickerFantasyPoints(entry.seasonTotals);
+    }
 
     return {
       id: espnId,
@@ -172,21 +221,6 @@ function buildMergedDraftPlayers() {
   return merged;
 }
 
-function getPlayerPointsForWeek(playerId, week) {
-  if (!playerId || Number(week) < 1) {
-    return 0;
-  }
-  const allStats = readJsonFile(weeklyStatsPath, []);
-  const match = allStats.find(
-    (entry) => String(entry.espnId) === String(playerId) && Number(entry.week) === Number(week)
-  );
-  if (!match) {
-    return 0;
-  }
-  const pts = Number(match.fantasyPoints);
-  return Number.isFinite(pts) ? Number(pts.toFixed(2)) : 0;
-}
-
 function normalizeWeekStatEntry(entry) {
   const statsObj = entry.stats && typeof entry.stats === 'object' ? entry.stats : entry;
   const pickNum = (...keys) => {
@@ -208,6 +242,7 @@ function normalizeWeekStatEntry(entry) {
     return '';
   };
 
+  const pos = pickStr('position', 'pos').toUpperCase();
   const completions = pickNum('completions', 'passCompletions', 'cmp', 'comp');
   const attempts = pickNum('attempts', 'passAttempts', 'att');
   const passingYards = pickNum('passingYards', 'passYards', 'pass_yds', 'ydsPassing');
@@ -222,10 +257,37 @@ function normalizeWeekStatEntry(entry) {
   const receivingYards = pickNum('receivingYards', 'recYards', 'rec_yds', 'ydsReceiving');
   const receivingTouchdowns = pickNum('receivingTouchdowns', 'recTouchdowns', 'recTDs', 'rec_tds', 'tdReceiving');
 
-  const totalTouchdowns = pickNum('touchdowns', 'tds', 'totalTDs') ||
-    (passingTouchdowns + rushingTouchdowns + receivingTouchdowns);
+  const fg0to39 = pickNum('fg0to39', 'fg_0_39', 'fgs0to39', 'fgUnder40', 'fg_under_40');
+  const fg40to49 = pickNum('fg40to49', 'fg_40_49', 'fgs40to49');
+  const fg50plus = pickNum('fg50plus', 'fg_50_plus', 'fgs50plus', 'fg50Plus');
 
-  const fantasyPoints = pickNum('fantasyPoints', 'fantasy_points', 'points', 'pts');
+  const rawFgMade = pickNum('fieldGoalsMade', 'fgMade', 'fg_made', 'fgsMade', 'fgs_made', 'fgm');
+  const fieldGoalsMade = rawFgMade > 0 ? rawFgMade : fg0to39 + fg40to49 + fg50plus;
+  const fieldGoalsAttempted = pickNum('fieldGoalAttempts', 'fieldGoalsAttempted', 'fieldGoalsAttempted', 'fgAttempts', 'fgAtt', 'fg_att', 'fgsAttempted', 'fga');
+  const extraPointsMade = pickNum('extraPointsMade', 'xpMade', 'xp_made', 'patMade', 'pat_made', 'xpm');
+  const extraPointsAttempted = pickNum('extraPointAttempts', 'extraPointsAttempted', 'xpAttempts', 'xpAtt', 'xp_att', 'patAttempts', 'pat_att', 'xpa');
+  const longFieldGoal = pickNum('longFieldGoal', 'fgLong', 'fg_long', 'longestFg', 'long_fg');
+  const kickingPoints = pickNum('kickingPoints', 'kicking_points', 'fgPoints', 'fg_points');
+
+  const totalTouchdowns =
+    pickNum('touchdowns', 'tds', 'totalTDs') ||
+    passingTouchdowns + rushingTouchdowns + receivingTouchdowns;
+
+  let fantasyPoints = pickNum('fantasyPoints', 'fantasy_points', 'points', 'pts');
+  if (fantasyPoints === 0 && kickingPoints > 0) {
+    fantasyPoints = kickingPoints;
+  } else if (fantasyPoints === 0 && pos === 'K') {
+    fantasyPoints = calculateKickerFantasyPoints({
+      fg0to39,
+      fg40to49,
+      fg50plus,
+      fieldGoalsMade,
+      fieldGoalsAttempted,
+      extraPointsMade,
+      extraPointsAttempted,
+      longFieldGoal,
+    });
+  }
 
   return {
     ...entry,
@@ -245,9 +307,32 @@ function normalizeWeekStatEntry(entry) {
     receptions,
     receivingYards,
     receivingTouchdowns,
+    fieldGoalsMade,
+    fieldGoalsAttempted,
+    extraPointsMade,
+    extraPointsAttempted,
+    longFieldGoal,
+    kickingPoints,
     touchdowns: totalTouchdowns,
     fantasyPoints: Number(fantasyPoints.toFixed(2)),
   };
+}
+
+function getPlayerPointsForWeek(playerId, week) {
+  if (!playerId || Number(week) < 1) {
+    return 0;
+  }
+  const allStats = readJsonFile(weeklyStatsPath, []);
+  const match = allStats.find(
+    (entry) => String(entry.espnId ?? entry.playerId ?? entry.id ?? '') === String(playerId) &&
+      Number(entry.week) === Number(week)
+  );
+  if (!match) {
+    return 0;
+  }
+  const normalized = normalizeWeekStatEntry(match);
+  const pts = Number(normalized.fantasyPoints);
+  return Number.isFinite(pts) ? Number(pts.toFixed(2)) : 0;
 }
 
 function makeInitialSlots(slotCounts) {
@@ -276,19 +361,55 @@ function makeInitials(name) {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
+function generateJoinCode() {
+  const digits = crypto.randomInt(1000, 9999);
+  return `LG-${digits}`;
+}
+
 const accounts = [];
 const sessions = new Map();
-const initialSlotCounts = [1, 2, 2, 1, 1, 1, 6];
+const leagues = new Map();
+const userActiveLeague = new Map();
 
-function createEmptyLeagueState(creatorUserId) {
-  return {
-    leagueId: crypto.randomBytes(6).toString('hex'),
-    leagueName: 'Custom Fantasy League',
+function createLeagueRecord(creatorUserId, options = {}) {
+  const leagueId = crypto.randomBytes(6).toString('hex');
+  let joinCode = generateJoinCode();
+  const existingCodes = new Set(Array.from(leagues.values()).map((l) => l.joinCode));
+  while (existingCodes.has(joinCode)) {
+    joinCode = generateJoinCode();
+  }
+
+  const nextName = String(options.leagueName || 'Custom Fantasy League').trim() || 'Custom Fantasy League';
+  const nextFormat = options.formatMode === 'Tournament' ? 'Tournament' : 'Head-to-Head';
+  const rawWeeks = Number(options.tournamentWeeks ?? 3);
+  const clampedWeeks = Math.min(
+    MAX_SUPPORTED_WEEKS,
+    Math.max(1, Number.isFinite(rawWeeks) ? Math.round(rawWeeks) : 3)
+  );
+  const rawMaxTeams = Number(options.maxTeams ?? 2);
+  const clampedTeams = Math.min(
+    MAX_TEAMS,
+    Math.max(2, Number.isFinite(rawMaxTeams) ? Math.round(rawMaxTeams) : 2)
+  );
+  const rawMaxPlayers = Number(options.maxPlayersPerTeam ?? 14);
+  const clampedPlayers = Math.min(
+    25,
+    Math.max(1, Number.isFinite(rawMaxPlayers) ? Math.round(rawMaxPlayers) : 14)
+  );
+  const nextSlots =
+    Array.isArray(options.slotCounts) && options.slotCounts.length === 7
+      ? options.slotCounts.map((n) => Math.max(0, Math.min(12, Number(n) || 0)))
+      : [...initialSlotCounts];
+
+  const league = {
+    leagueId: leagueId,
+    joinCode: joinCode,
+    leagueName: nextName,
     commissionerUserId: creatorUserId || null,
-    formatMode: 'Head-to-Head',
-    maxTeams: 2,
-    maxPlayersPerTeam: 14,
-    tournamentWeeks: 3,
+    formatMode: nextFormat,
+    maxTeams: clampedTeams,
+    maxPlayersPerTeam: clampedPlayers,
+    tournamentWeeks: clampedWeeks,
     started: false,
     draftComplete: false,
     currentWeek: 0,
@@ -297,12 +418,21 @@ function createEmptyLeagueState(creatorUserId) {
     turnDeadline: Date.now() + DRAFT_TIMER_SECONDS * 1000,
     draftedIds: [],
     draftHistory: [],
-    slotCounts: [...initialSlotCounts],
+    slotCounts: nextSlots,
     teams: [],
   };
+
+  leagues.set(leagueId, league);
+  return league;
 }
 
-let leagueState = createEmptyLeagueState(null);
+const defaultLeague = createLeagueRecord(null, {
+  leagueName: 'Cache Money Main League',
+  formatMode: 'Head-to-Head',
+  maxTeams: 4,
+  maxPlayersPerTeam: 14,
+  tournamentWeeks: 3,
+});
 
 function getSessionFromReq(req) {
   const token = req.headers['x-session-token'];
@@ -312,11 +442,29 @@ function getSessionFromReq(req) {
   return sessions.get(String(token)) || null;
 }
 
-function getTeamForUser(userId) {
+function getLeagueForUser(userId) {
   if (!userId) {
+    return defaultLeague;
+  }
+  const preferredId = userActiveLeague.get(String(userId));
+  if (preferredId && leagues.has(preferredId)) {
+    return leagues.get(preferredId);
+  }
+  const joinedLeague = Array.from(leagues.values()).find((lg) =>
+    lg.teams.some((t) => String(t.ownerId) === String(userId))
+  );
+  if (joinedLeague) {
+    userActiveLeague.set(String(userId), joinedLeague.leagueId);
+    return joinedLeague;
+  }
+  return defaultLeague;
+}
+
+function getTeamForUser(league, userId) {
+  if (!league || !userId) {
     return null;
   }
-  return leagueState.teams.find((t) => String(t.ownerId) === String(userId)) || null;
+  return league.teams.find((t) => String(t.ownerId) === String(userId)) || null;
 }
 
 function canFillSlot(slotType, playerPos) {
@@ -333,17 +481,17 @@ function getTeamTotalPlayers(team) {
   return starters + bench;
 }
 
-function checkAllTeamsDrafted() {
-  if (!leagueState.teams.length) {
+function checkAllTeamsDrafted(league) {
+  if (!league.teams.length) {
     return false;
   }
-  return leagueState.teams.every(
-    (t) => getTeamTotalPlayers(t) >= leagueState.maxPlayersPerTeam
+  return league.teams.every(
+    (t) => getTeamTotalPlayers(t) >= league.maxPlayersPerTeam
   );
 }
 
-function assignPlayerToTeam(team, player) {
-  if (getTeamTotalPlayers(team) >= leagueState.maxPlayersPerTeam) {
+function assignPlayerToTeam(league, team, player) {
+  if (getTeamTotalPlayers(team) >= league.maxPlayersPerTeam) {
     return null;
   }
 
@@ -394,9 +542,30 @@ function saveLineupSnapshotForWeek(team, week) {
   };
 }
 
-function evaluateWeekScores(week) {
+function recalculateTeamSeasonTotals(league, team) {
+  let seasonSum = 0;
+  let wCount = 0;
+  let lCount = 0;
+  Object.keys(team.weeklyScores).forEach((wkKey) => {
+    const wkNum = Number(wkKey);
+    if (wkNum >= 1 && wkNum <= league.tournamentWeeks) {
+      const rec = team.weeklyScores[wkKey];
+      seasonSum += Number(rec.points || 0);
+      if (rec.result === 'W') {
+        wCount += 1;
+      } else if (rec.result === 'L') {
+        lCount += 1;
+      }
+    }
+  });
+  team.seasonPoints = Number(seasonSum.toFixed(2));
+  team.wins = wCount;
+  team.losses = lCount;
+}
+
+function evaluateWeekScores(league, week) {
   if (Number(week) < 1) {
-    leagueState.teams.forEach((team) => {
+    league.teams.forEach((team) => {
       team.weeklyScores['0'] = {
         week: 0,
         points: 0,
@@ -410,29 +579,12 @@ function evaluateWeekScores(week) {
           points: 0,
         })),
       };
-      let seasonSum = 0;
-      let wCount = 0;
-      let lCount = 0;
-      Object.keys(team.weeklyScores).forEach((wkKey) => {
-        const wkNum = Number(wkKey);
-        if (wkNum >= 1 && wkNum <= leagueState.tournamentWeeks) {
-          const rec = team.weeklyScores[wkKey];
-          seasonSum += Number(rec.points || 0);
-          if (rec.result === 'W') {
-            wCount += 1;
-          } else if (rec.result === 'L') {
-            lCount += 1;
-          }
-        }
-      });
-      team.seasonPoints = Number(seasonSum.toFixed(2));
-      team.wins = wCount;
-      team.losses = lCount;
+      recalculateTeamSeasonTotals(league, team);
     });
     return;
   }
 
-  const snapshot = leagueState.teams.map((team) => {
+  const snapshot = league.teams.map((team) => {
     const saved = team.weeklyLineups[String(week)];
     const starters = saved
       ? saved.starters
@@ -490,74 +642,57 @@ function evaluateWeekScores(week) {
     snapshot[0].team.weeklyScores[String(week)].result = 'W';
   }
 
-  leagueState.teams.forEach((team) => {
-    let seasonSum = 0;
-    let wCount = 0;
-    let lCount = 0;
-    Object.keys(team.weeklyScores).forEach((wkKey) => {
-      const wkNum = Number(wkKey);
-      if (wkNum >= 1 && wkNum <= leagueState.tournamentWeeks) {
-        const rec = team.weeklyScores[wkKey];
-        seasonSum += Number(rec.points || 0);
-        if (rec.result === 'W') {
-          wCount += 1;
-        } else if (rec.result === 'L') {
-          lCount += 1;
-        }
-      }
-    });
-    team.seasonPoints = Number(seasonSum.toFixed(2));
-    team.wins = wCount;
-    team.losses = lCount;
+  league.teams.forEach((team) => {
+    recalculateTeamSeasonTotals(league, team);
   });
 }
 
-function advanceTurnToNextEligibleTeam(fromTeamId) {
-  if (!leagueState.teams.length) {
-    leagueState.currentTurnTeamId = null;
+function advanceTurnToNextEligibleTeam(league, fromTeamId) {
+  if (!league.teams.length) {
+    league.currentTurnTeamId = null;
     return null;
   }
 
-  const startIdx = Math.max(0, leagueState.teams.findIndex((t) => t.id === fromTeamId));
-  for (let offset = 1; offset <= leagueState.teams.length; offset += 1) {
-    const candidate = leagueState.teams[(startIdx + offset) % leagueState.teams.length];
-    if (getTeamTotalPlayers(candidate) < leagueState.maxPlayersPerTeam) {
-      leagueState.currentTurnTeamId = candidate.id;
+  const startIdx = Math.max(0, league.teams.findIndex((t) => t.id === fromTeamId));
+  for (let offset = 1; offset <= league.teams.length; offset += 1) {
+    const candidate = league.teams[(startIdx + offset) % league.teams.length];
+    if (getTeamTotalPlayers(candidate) < league.maxPlayersPerTeam) {
+      league.currentTurnTeamId = candidate.id;
       return candidate;
     }
   }
 
-  leagueState.currentTurnTeamId = null;
-  leagueState.draftComplete = true;
+  league.currentTurnTeamId = null;
+  league.draftComplete = true;
   return null;
 }
 
-function executeDraftPickInternal(requestedPlayerId, isAutoPick) {
-  if (checkAllTeamsDrafted()) {
-    leagueState.draftComplete = true;
-    leagueState.currentTurnTeamId = null;
+function executeDraftPickInternal(league, requestedPlayerId, isAutoPick) {
+  if (checkAllTeamsDrafted(league)) {
+    league.draftComplete = true;
+    league.currentTurnTeamId = null;
     return { error: 'Everyone has finished drafting all their players.' };
   }
 
-  if (!leagueState.currentTurnTeamId && leagueState.teams.length > 0) {
-    leagueState.currentTurnTeamId = leagueState.teams[0].id;
+  if (!league.currentTurnTeamId && league.teams.length > 0) {
+    league.currentTurnTeamId = league.teams[0].id;
   }
 
-  const activeTeam = leagueState.teams.find((t) => t.id === leagueState.currentTurnTeamId);
+  const activeTeam = league.teams.find((t) => t.id === league.currentTurnTeamId);
   if (!activeTeam) {
     return { error: 'No active team on the clock.' };
   }
 
-  if (getTeamTotalPlayers(activeTeam) >= leagueState.maxPlayersPerTeam) {
-    const nextTeam = advanceTurnToNextEligibleTeam(activeTeam.id);
+  if (getTeamTotalPlayers(activeTeam) >= league.maxPlayersPerTeam) {
+    const nextTeam = advanceTurnToNextEligibleTeam(league, activeTeam.id);
     if (!nextTeam) {
       return { error: 'Everyone has finished drafting all their players.' };
     }
-    return executeDraftPickInternal(requestedPlayerId, isAutoPick);
+    return executeDraftPickInternal(league, requestedPlayerId, isAutoPick);
   }
 
   const allPlayers = buildMergedDraftPlayers();
-  const draftedSet = new Set(leagueState.draftedIds.map((id) => String(id)));
+  const draftedSet = new Set(league.draftedIds.map((id) => String(id)));
   const available = allPlayers.filter((p) => !draftedSet.has(String(p.id)));
 
   if (available.length === 0) {
@@ -572,16 +707,16 @@ function executeDraftPickInternal(requestedPlayerId, isAutoPick) {
     return { error: 'Player unavailable or already drafted.' };
   }
 
-  const placement = assignPlayerToTeam(activeTeam, chosen);
+  const placement = assignPlayerToTeam(league, activeTeam, chosen);
   if (!placement) {
-    return { error: `${activeTeam.name} has reached the league limit of ${leagueState.maxPlayersPerTeam} players.` };
+    return { error: `${activeTeam.name} has reached the league limit of ${league.maxPlayersPerTeam} players.` };
   }
 
-  leagueState.started = true;
-  leagueState.draftedIds.push(String(chosen.id));
-  leagueState.draftHistory.push({
-    pickNumber: leagueState.pickNumber,
-    week: leagueState.currentWeek,
+  league.started = true;
+  league.draftedIds.push(String(chosen.id));
+  league.draftHistory.push({
+    pickNumber: league.pickNumber,
+    week: league.currentWeek,
     teamId: activeTeam.id,
     teamName: activeTeam.name,
     ownerId: activeTeam.ownerId,
@@ -594,41 +729,41 @@ function executeDraftPickInternal(requestedPlayerId, isAutoPick) {
     autoPicked: Boolean(isAutoPick),
   });
 
-  saveLineupSnapshotForWeek(activeTeam, leagueState.currentWeek);
-  evaluateWeekScores(leagueState.currentWeek);
+  saveLineupSnapshotForWeek(activeTeam, league.currentWeek);
+  evaluateWeekScores(league, league.currentWeek);
 
-  leagueState.pickNumber += 1;
+  league.pickNumber += 1;
 
-  if (checkAllTeamsDrafted()) {
-    leagueState.draftComplete = true;
-    leagueState.currentTurnTeamId = null;
+  if (checkAllTeamsDrafted(league)) {
+    league.draftComplete = true;
+    league.currentTurnTeamId = null;
   } else {
-    advanceTurnToNextEligibleTeam(activeTeam.id);
-    leagueState.turnDeadline = Date.now() + DRAFT_TIMER_SECONDS * 1000;
+    advanceTurnToNextEligibleTeam(league, activeTeam.id);
+    league.turnDeadline = Date.now() + DRAFT_TIMER_SECONDS * 1000;
   }
 
   return {
     picked: chosen,
     placement: placement,
     teamName: activeTeam.name,
-    draftComplete: leagueState.draftComplete,
+    draftComplete: league.draftComplete,
   };
 }
 
-function syncDraftTimer() {
-  if (!leagueState.started || leagueState.draftComplete || !leagueState.currentTurnTeamId) {
+function syncDraftTimer(league) {
+  if (!league.started || league.draftComplete || !league.currentTurnTeamId) {
     return;
   }
 
-  if (checkAllTeamsDrafted()) {
-    leagueState.draftComplete = true;
-    leagueState.currentTurnTeamId = null;
+  if (checkAllTeamsDrafted(league)) {
+    league.draftComplete = true;
+    league.currentTurnTeamId = null;
     return;
   }
 
   let guard = 0;
-  while (!leagueState.draftComplete && Date.now() >= leagueState.turnDeadline && guard < 40) {
-    const result = executeDraftPickInternal(null, true);
+  while (!league.draftComplete && Date.now() >= league.turnDeadline && guard < 40) {
+    const result = executeDraftPickInternal(league, null, true);
     if (result.error) {
       break;
     }
@@ -637,16 +772,17 @@ function syncDraftTimer() {
 }
 
 function buildClientState(session) {
-  syncDraftTimer();
+  const league = session ? getLeagueForUser(session.userId) : defaultLeague;
+  syncDraftTimer(league);
 
-  const weeks = Array.from({ length: leagueState.tournamentWeeks + 1 }, (_, idx) => idx);
-  const currentWeek = leagueState.currentWeek;
-  const remainingSeconds = leagueState.draftComplete
+  const weeks = Array.from({ length: league.tournamentWeeks + 1 }, (_, idx) => idx);
+  const currentWeek = league.currentWeek;
+  const remainingSeconds = league.draftComplete
     ? 0
-    : Math.max(0, Math.ceil((leagueState.turnDeadline - Date.now()) / 1000));
-  const myTeam = session ? getTeamForUser(session.userId) : null;
+    : Math.max(0, Math.ceil((league.turnDeadline - Date.now()) / 1000));
+  const myTeam = session ? getTeamForUser(league, session.userId) : null;
 
-  const activeTeams = leagueState.teams.map((team) => {
+  const activeTeams = league.teams.map((team) => {
     const wkScore = team.weeklyScores[String(currentWeek)] || {
       week: currentWeek,
       points: 0,
@@ -680,9 +816,25 @@ function buildClientState(session) {
 
   const canEditRules = Boolean(
     session &&
-    !leagueState.started &&
-    (!leagueState.commissionerUserId || String(leagueState.commissionerUserId) === String(session.userId))
+      !league.started &&
+      (!league.commissionerUserId || String(league.commissionerUserId) === String(session.userId))
   );
+
+  const availableLeagues = Array.from(leagues.values()).map((lg) => {
+    const userJoined = session ? lg.teams.some((t) => String(t.ownerId) === String(session.userId)) : false;
+    return {
+      leagueId: lg.leagueId,
+      joinCode: lg.joinCode,
+      leagueName: lg.leagueName,
+      formatMode: lg.formatMode,
+      teamCount: lg.teams.length,
+      maxTeams: lg.maxTeams,
+      tournamentWeeks: lg.tournamentWeeks,
+      started: lg.started,
+      isCurrent: lg.leagueId === league.leagueId,
+      userJoined: userJoined,
+    };
+  });
 
   return {
     authenticated: Boolean(session),
@@ -696,27 +848,29 @@ function buildClientState(session) {
           teamName: myTeam ? myTeam.name : null,
         }
       : null,
+    availableLeagues: availableLeagues,
     league: {
-      leagueId: leagueState.leagueId,
-      leagueName: leagueState.leagueName,
-      commissionerUserId: leagueState.commissionerUserId,
+      leagueId: league.leagueId,
+      joinCode: league.joinCode,
+      leagueName: league.leagueName,
+      commissionerUserId: league.commissionerUserId,
       canEditRules: canEditRules,
-      formatMode: leagueState.formatMode,
-      maxTeams: leagueState.maxTeams,
+      formatMode: league.formatMode,
+      maxTeams: league.maxTeams,
       maxSupportedTeams: MAX_TEAMS,
-      maxPlayersPerTeam: leagueState.maxPlayersPerTeam,
-      tournamentWeeks: leagueState.tournamentWeeks,
+      maxPlayersPerTeam: league.maxPlayersPerTeam,
+      tournamentWeeks: league.tournamentWeeks,
       maxSupportedWeeks: MAX_SUPPORTED_WEEKS,
-      started: leagueState.started,
-      draftComplete: leagueState.draftComplete,
+      started: league.started,
+      draftComplete: league.draftComplete,
       currentWeek: currentWeek,
       availableWeeks: weeks,
-      pickNumber: leagueState.pickNumber,
-      currentTurnTeamId: leagueState.currentTurnTeamId,
+      pickNumber: league.pickNumber,
+      currentTurnTeamId: league.currentTurnTeamId,
       remainingSeconds: remainingSeconds,
-      draftedIds: leagueState.draftedIds,
-      draftHistory: leagueState.draftHistory,
-      slotCounts: leagueState.slotCounts,
+      draftedIds: league.draftedIds,
+      draftHistory: league.draftHistory,
+      slotCounts: league.slotCounts,
       teams: activeTeams,
     },
   };
@@ -785,56 +939,107 @@ app.get('/api/state', (req, res) => {
   res.json(buildClientState(session));
 });
 
+app.post('/api/league/new', (req, res) => {
+  const session = getSessionFromReq(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Please log in first.' });
+  }
+
+  const created = createLeagueRecord(session.userId, req.body || {});
+  userActiveLeague.set(String(session.userId), created.leagueId);
+
+  res.json({
+    leagueId: created.leagueId,
+    joinCode: created.joinCode,
+    state: buildClientState(session),
+  });
+});
+
+app.post('/api/league/switch', (req, res) => {
+  const session = getSessionFromReq(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Please log in first.' });
+  }
+
+  const targetId = String(req.body.leagueId || '').trim();
+  const targetCode = String(req.body.joinCode || '').trim().toUpperCase();
+
+  let targetLeague = null;
+  if (targetId && leagues.has(targetId)) {
+    targetLeague = leagues.get(targetId);
+  } else if (targetCode) {
+    targetLeague = Array.from(leagues.values()).find(
+      (lg) => String(lg.joinCode).toUpperCase() === targetCode
+    );
+  }
+
+  if (!targetLeague) {
+    return res.status(404).json({ error: 'League not found. Check the league code and try again.' });
+  }
+
+  userActiveLeague.set(String(session.userId), targetLeague.leagueId);
+  res.json({ state: buildClientState(session) });
+});
+
 app.post('/api/league/create', (req, res) => {
   const session = getSessionFromReq(req);
   if (!session) {
     return res.status(401).json({ error: 'Please log in first.' });
   }
 
-  if (leagueState.started) {
+  const league = getLeagueForUser(session.userId);
+
+  if (league.started) {
     return res.status(400).json({ error: 'League settings are locked because the draft/league has already started.' });
   }
 
-  if (leagueState.commissionerUserId && String(leagueState.commissionerUserId) !== String(session.userId)) {
+  if (league.commissionerUserId && String(league.commissionerUserId) !== String(session.userId)) {
     return res.status(403).json({ error: 'Only the manager who created the league can change its rules.' });
   }
 
-  const nextName = String(req.body.leagueName ?? leagueState.leagueName).trim() || 'Custom Fantasy League';
+  const nextName = String(req.body.leagueName ?? league.leagueName).trim() || 'Custom Fantasy League';
   const nextFormat = req.body.formatMode === 'Tournament' ? 'Tournament' : 'Head-to-Head';
-  const rawWeeks = Number(req.body.tournamentWeeks ?? leagueState.tournamentWeeks);
-  const clampedWeeks = Math.min(MAX_SUPPORTED_WEEKS, Math.max(1, Number.isFinite(rawWeeks) ? Math.round(rawWeeks) : 3));
+  const rawWeeks = Number(req.body.tournamentWeeks ?? league.tournamentWeeks);
+  const clampedWeeks = Math.min(
+    MAX_SUPPORTED_WEEKS,
+    Math.max(1, Number.isFinite(rawWeeks) ? Math.round(rawWeeks) : 3)
+  );
 
-  const rawMaxTeams = Number(req.body.maxTeams ?? leagueState.maxTeams);
-  const clampedTeams = Math.min(MAX_TEAMS, Math.max(2, Number.isFinite(rawMaxTeams) ? Math.round(rawMaxTeams) : 2));
+  const rawMaxTeams = Number(req.body.maxTeams ?? league.maxTeams);
+  const clampedTeams = Math.min(
+    MAX_TEAMS,
+    Math.max(2, Number.isFinite(rawMaxTeams) ? Math.round(rawMaxTeams) : 2)
+  );
 
-  const rawMaxPlayers = Number(req.body.maxPlayersPerTeam ?? leagueState.maxPlayersPerTeam);
-  const clampedPlayers = Math.min(25, Math.max(1, Number.isFinite(rawMaxPlayers) ? Math.round(rawMaxPlayers) : 14));
+  const rawMaxPlayers = Number(req.body.maxPlayersPerTeam ?? league.maxPlayersPerTeam);
+  const clampedPlayers = Math.min(
+    25,
+    Math.max(1, Number.isFinite(rawMaxPlayers) ? Math.round(rawMaxPlayers) : 14)
+  );
 
-  const nextSlots = Array.isArray(req.body.slotCounts) && req.body.slotCounts.length === 7
-    ? req.body.slotCounts.map((n) => Math.max(0, Math.min(12, Number(n) || 0)))
-    : [...leagueState.slotCounts];
+  const nextSlots =
+    Array.isArray(req.body.slotCounts) && req.body.slotCounts.length === 7
+      ? req.body.slotCounts.map((n) => Math.max(0, Math.min(12, Number(n) || 0)))
+      : [...league.slotCounts];
 
-  const existingTeams = leagueState.teams.slice(0, clampedTeams).map((t) => ({
+  const existingTeams = league.teams.slice(0, clampedTeams).map((t) => ({
     ...t,
     slots: makeInitialSlots(nextSlots),
     bench: [],
   }));
 
-  leagueState = {
-    ...leagueState,
-    leagueName: nextName,
-    commissionerUserId: session.userId,
-    formatMode: nextFormat,
-    maxTeams: clampedTeams,
-    maxPlayersPerTeam: clampedPlayers,
-    tournamentWeeks: clampedWeeks,
-    currentWeek: 0,
-    draftComplete: false,
-    slotCounts: nextSlots,
-    teams: existingTeams,
-    currentTurnTeamId: existingTeams.length > 0 ? existingTeams[0].id : null,
-    turnDeadline: Date.now() + DRAFT_TIMER_SECONDS * 1000,
-  };
+  league.leagueName = nextName;
+  league.commissionerUserId = session.userId;
+  league.formatMode = nextFormat;
+  league.maxTeams = clampedTeams;
+  league.maxPlayersPerTeam = clampedPlayers;
+  league.tournamentWeeks = clampedWeeks;
+  league.currentWeek = 0;
+  league.draftComplete = false;
+  league.slotCounts = nextSlots;
+  league.teams = existingTeams;
+  league.currentTurnTeamId = existingTeams.length > 0 ? existingTeams[0].id : null;
+  league.turnDeadline = Date.now() + DRAFT_TIMER_SECONDS * 1000;
 
   res.json({ state: buildClientState(session) });
 });
@@ -850,25 +1055,39 @@ app.post('/api/league/join', (req, res) => {
     return res.status(400).json({ error: 'Enter a team name to join the league.' });
   }
 
-  const existingTeam = getTeamForUser(session.userId);
+  const codeInput = String(req.body.joinCode || '').trim().toUpperCase();
+  let league = getLeagueForUser(session.userId);
+
+  if (codeInput) {
+    const matchedLeague = Array.from(leagues.values()).find(
+      (lg) => String(lg.joinCode).toUpperCase() === codeInput
+    );
+    if (!matchedLeague) {
+      return res.status(404).json({ error: `No league found with code "${codeInput}".` });
+    }
+    league = matchedLeague;
+    userActiveLeague.set(String(session.userId), league.leagueId);
+  }
+
+  const existingTeam = getTeamForUser(league, session.userId);
   if (existingTeam) {
-    if (!leagueState.started) {
+    if (!league.started) {
       existingTeam.name = customTeamName;
       existingTeam.initials = makeInitials(customTeamName);
     }
     return res.json({ state: buildClientState(session) });
   }
 
-  if (leagueState.started) {
+  if (league.started) {
     return res.status(400).json({ error: 'Cannot join after the league has already started.' });
   }
 
-  if (leagueState.teams.length >= leagueState.maxTeams) {
-    return res.status(400).json({ error: `League is full (${leagueState.maxTeams}/${leagueState.maxTeams} teams).` });
+  if (league.teams.length >= league.maxTeams) {
+    return res.status(400).json({ error: `League is full (${league.maxTeams}/${league.maxTeams} teams).` });
   }
 
-  if (!leagueState.commissionerUserId) {
-    leagueState.commissionerUserId = session.userId;
+  if (!league.commissionerUserId) {
+    league.commissionerUserId = session.userId;
   }
 
   const newTeam = {
@@ -877,7 +1096,7 @@ app.post('/api/league/join', (req, res) => {
     ownerName: session.name,
     name: customTeamName,
     initials: makeInitials(customTeamName),
-    slots: makeInitialSlots(leagueState.slotCounts),
+    slots: makeInitialSlots(league.slotCounts),
     bench: [],
     weeklyLineups: {},
     weeklyScores: {},
@@ -886,9 +1105,9 @@ app.post('/api/league/join', (req, res) => {
     losses: 0,
   };
 
-  leagueState.teams.push(newTeam);
-  if (!leagueState.currentTurnTeamId) {
-    leagueState.currentTurnTeamId = newTeam.id;
+  league.teams.push(newTeam);
+  if (!league.currentTurnTeamId) {
+    league.currentTurnTeamId = newTeam.id;
   }
 
   res.json({ state: buildClientState(session) });
@@ -900,42 +1119,46 @@ app.post('/api/league/start', (req, res) => {
     return res.status(401).json({ error: 'Please log in first.' });
   }
 
-  if (leagueState.teams.length < 2) {
+  const league = getLeagueForUser(session.userId);
+
+  if (league.teams.length < 2) {
     return res.status(400).json({ error: 'At least 2 teams must join before starting the league and draft.' });
   }
 
-  if (!leagueState.started) {
-    leagueState.started = true;
-    leagueState.currentWeek = 0;
-    leagueState.draftComplete = checkAllTeamsDrafted();
-    if (!leagueState.draftComplete && !leagueState.currentTurnTeamId) {
-      leagueState.currentTurnTeamId = leagueState.teams[0].id;
+  if (!league.started) {
+    league.started = true;
+    league.currentWeek = 0;
+    league.draftComplete = checkAllTeamsDrafted(league);
+    if (!league.draftComplete && !league.currentTurnTeamId) {
+      league.currentTurnTeamId = league.teams[0].id;
     }
-    leagueState.turnDeadline = Date.now() + DRAFT_TIMER_SECONDS * 1000;
-    evaluateWeekScores(0);
+    league.turnDeadline = Date.now() + DRAFT_TIMER_SECONDS * 1000;
+    evaluateWeekScores(league, 0);
   }
 
   res.json({ state: buildClientState(session) });
 });
 
 app.post('/api/draft/pick', (req, res) => {
-  syncDraftTimer();
   const session = getSessionFromReq(req);
   if (!session) {
     return res.status(401).json({ error: 'Please log in to draft.' });
   }
 
-  if (!leagueState.started) {
+  const league = getLeagueForUser(session.userId);
+  syncDraftTimer(league);
+
+  if (!league.started) {
     return res.status(400).json({ error: 'Start the league first before drafting.' });
   }
 
-  if (leagueState.draftComplete || checkAllTeamsDrafted()) {
-    leagueState.draftComplete = true;
-    leagueState.currentTurnTeamId = null;
+  if (league.draftComplete || checkAllTeamsDrafted(league)) {
+    league.draftComplete = true;
+    league.currentTurnTeamId = null;
     return res.status(400).json({ error: 'Everyone has finished drafting all their players.' });
   }
 
-  const activeTeam = leagueState.teams.find((t) => t.id === leagueState.currentTurnTeamId);
+  const activeTeam = league.teams.find((t) => t.id === league.currentTurnTeamId);
   if (!activeTeam) {
     return res.status(400).json({ error: 'No active team on the clock.' });
   }
@@ -946,7 +1169,7 @@ app.post('/api/draft/pick', (req, res) => {
 
   const isAutoPick = Boolean(req.body.autoPick);
   const requestedId = req.body.playerId ? String(req.body.playerId) : null;
-  const result = executeDraftPickInternal(requestedId, isAutoPick);
+  const result = executeDraftPickInternal(league, requestedId, isAutoPick);
 
   if (result.error) {
     return res.status(400).json({ error: result.error });
@@ -955,7 +1178,86 @@ app.post('/api/draft/pick', (req, res) => {
   res.json({
     picked: result.picked,
     placement: result.placement,
-    draftComplete: leagueState.draftComplete,
+    draftComplete: league.draftComplete,
+    state: buildClientState(session),
+  });
+});
+
+app.post('/api/free-agent/swap', (req, res) => {
+  const session = getSessionFromReq(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Not signed in.' });
+  }
+
+  const league = getLeagueForUser(session.userId);
+  if (!league.started || !league.draftComplete) {
+    return res.status(400).json({ error: 'Free agent swaps unlock after the draft is complete.' });
+  }
+
+  const team = getTeamForUser(league, session.userId);
+  if (!team) {
+    return res.status(400).json({ error: 'You do not have a team in this league.' });
+  }
+
+  const addPlayerId = String(req.body.addPlayerId || '');
+  const dropPlayerId = String(req.body.dropPlayerId || '');
+  if (!addPlayerId || !dropPlayerId) {
+    return res.status(400).json({ error: 'Select both a free agent to add and a roster player to drop.' });
+  }
+
+  if (league.draftedIds.map(String).includes(addPlayerId)) {
+    return res.status(400).json({ error: 'That player is already on a roster.' });
+  }
+
+  const allPlayers = buildMergedDraftPlayers();
+  const freeAgent = allPlayers.find((p) => String(p.id) === addPlayerId);
+  if (!freeAgent) {
+    return res.status(404).json({ error: 'Free agent not found.' });
+  }
+
+  const rawPos = String(freeAgent.pos || 'FLEX').toUpperCase();
+  const faPos = rawPos === 'FB' ? 'RB' : rawPos;
+
+  const slotIdx = team.slots.findIndex((s) => s.player && String(s.player.id) === dropPlayerId);
+  const benchIdx = team.bench.findIndex((p) => String(p.id) === dropPlayerId);
+
+  if (slotIdx === -1 && benchIdx === -1) {
+    return res.status(400).json({ error: 'Player to drop was not found on your roster.' });
+  }
+
+  if (slotIdx !== -1) {
+    const slotType = team.slots[slotIdx].slot;
+    if (!canFillSlot(slotType, faPos)) {
+      return res.status(400).json({
+        error: `${freeAgent.name} (${faPos}) cannot directly replace a ${slotType} starter slot. Swap with a bench player or matching position.`,
+      });
+    }
+    team.slots[slotIdx].player = {
+      id: String(freeAgent.id),
+      name: freeAgent.name,
+      team: freeAgent.team || 'FA',
+      pos: faPos,
+      proj: Number(freeAgent.proj || 0),
+    };
+  } else {
+    team.bench[benchIdx] = {
+      id: String(freeAgent.id),
+      name: freeAgent.name,
+      team: freeAgent.team || 'FA',
+      pos: faPos,
+      proj: Number(freeAgent.proj || 0),
+    };
+  }
+
+  league.draftedIds = league.draftedIds.filter((id) => String(id) !== dropPlayerId);
+  league.draftedIds.push(addPlayerId);
+
+  saveLineupSnapshotForWeek(team, league.currentWeek);
+  evaluateWeekScores(league, league.currentWeek);
+
+  return res.json({
+    ok: true,
+    added: freeAgent,
     state: buildClientState(session),
   });
 });
@@ -966,7 +1268,8 @@ app.post('/api/roster/swap', (req, res) => {
     return res.status(401).json({ error: 'Please log in to edit lineup.' });
   }
 
-  const team = getTeamForUser(session.userId);
+  const league = getLeagueForUser(session.userId);
+  const team = getTeamForUser(league, session.userId);
   if (!team) {
     return res.status(404).json({ error: 'Join the league with a team first.' });
   }
@@ -992,32 +1295,33 @@ app.post('/api/roster/swap', (req, res) => {
     team.bench.splice(benchIndex, 1);
   }
 
-  saveLineupSnapshotForWeek(team, leagueState.currentWeek);
-  evaluateWeekScores(leagueState.currentWeek);
+  saveLineupSnapshotForWeek(team, league.currentWeek);
+  evaluateWeekScores(league, league.currentWeek);
 
   res.json({ state: buildClientState(session) });
 });
 
 app.post('/api/week/step', (req, res) => {
   const session = getSessionFromReq(req);
+  const league = session ? getLeagueForUser(session.userId) : defaultLeague;
   const delta = Number(req.body.delta || 0);
   const minWeek = 0;
-  const maxWeek = leagueState.tournamentWeeks;
+  const maxWeek = league.tournamentWeeks;
 
-  leagueState.teams.forEach((team) => {
-    saveLineupSnapshotForWeek(team, leagueState.currentWeek);
+  league.teams.forEach((team) => {
+    saveLineupSnapshotForWeek(team, league.currentWeek);
   });
-  evaluateWeekScores(leagueState.currentWeek);
+  evaluateWeekScores(league, league.currentWeek);
 
-  const nextWeek = Math.min(maxWeek, Math.max(minWeek, leagueState.currentWeek + delta));
-  leagueState.currentWeek = nextWeek;
+  const nextWeek = Math.min(maxWeek, Math.max(minWeek, league.currentWeek + delta));
+  league.currentWeek = nextWeek;
 
-  leagueState.teams.forEach((team) => {
+  league.teams.forEach((team) => {
     if (!team.weeklyLineups[String(nextWeek)]) {
       saveLineupSnapshotForWeek(team, nextWeek);
     }
   });
-  evaluateWeekScores(nextWeek);
+  evaluateWeekScores(league, nextWeek);
 
   res.json({
     week: nextWeek,
@@ -1126,6 +1430,10 @@ app.get('/api/games', (req, res) => {
 });
 
 app.use(express.static(publicDirectory));
+
+app.use((req, res) => {
+  res.sendFile(path.join(publicDirectory, 'index.html'));
+});
 
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);

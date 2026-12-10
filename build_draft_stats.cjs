@@ -23,6 +23,29 @@ function toSafeNumber(rawValue) {
     return numericValue;
 }
 
+function parseMadeAttemptPair(rawValue) {
+    if (rawValue === null || rawValue === undefined || rawValue === '' || rawValue === '-') {
+        return { made: 0, att: 0 };
+    }
+
+    if (typeof rawValue === 'number') {
+        const safeNum = Number.isFinite(rawValue) ? rawValue : 0;
+        return { made: safeNum, att: safeNum };
+    }
+
+    const str = String(rawValue).trim();
+    if (str.includes('-')) {
+        const parts = str.split('-');
+        return {
+            made: toSafeNumber(parts[0]),
+            att: toSafeNumber(parts[1])
+        };
+    }
+
+    const singleNum = toSafeNumber(str);
+    return { made: singleNum, att: singleNum };
+}
+
 function normalizePosition(rawPosition) {
     const upperPos = (rawPosition || '').trim().toUpperCase();
     if (upperPos === 'FB') {
@@ -94,6 +117,10 @@ async function buildDraftAndWeeklyStats() {
                 const categories = Array.isArray(seasonType.categories) ? seasonType.categories : [];
 
                 for (const category of categories) {
+                    const categoryStatNames = Array.isArray(category.names) && category.names.length > 0
+                        ? category.names
+                        : (Array.isArray(category.labels) && category.labels.length > 0 ? category.labels : statNames);
+
                     if (!Array.isArray(category.events)) {
                         continue;
                     }
@@ -130,10 +157,14 @@ async function buildDraftAndWeeklyStats() {
                         const gameEntry = gamesByEventId.get(eventId);
                         const eventStats = Array.isArray(event.stats) ? event.stats : [];
 
-                        for (let i = 0; i < statNames.length; i++) {
-                            const statKey = statNames[i];
-                            if (eventStats[i] !== undefined) {
-                                gameEntry.rawMap[statKey] = toSafeNumber(eventStats[i]);
+                        for (let i = 0; i < categoryStatNames.length; i++) {
+                            const statKey = categoryStatNames[i];
+                            const rawVal = eventStats[i];
+                            if (rawVal !== undefined) {
+                                gameEntry.rawMap[statKey] = toSafeNumber(rawVal);
+                                if (typeof rawVal === 'string' && rawVal.includes('-')) {
+                                    gameEntry.rawMap[`__pair_${statKey}`] = parseMadeAttemptPair(rawVal);
+                                }
                             }
                         }
                     }
@@ -151,7 +182,10 @@ async function buildDraftAndWeeklyStats() {
                 receivingYards: 0,
                 receivingTouchdowns: 0,
                 fieldGoalsMade: 0,
+                fieldGoalAttempts: 0,
                 extraPointsMade: 0,
+                extraPointAttempts: 0,
+                totalKickingPoints: 0,
                 fantasyPoints: 0
             };
 
@@ -162,6 +196,21 @@ async function buildDraftAndWeeklyStats() {
                 const combinedTouchdowns = toSafeNumber(raw.touchdowns);
                 const rushTds = raw.rushingTouchdowns !== undefined ? toSafeNumber(raw.rushingTouchdowns) : combinedTouchdowns;
                 const recTds = raw.receivingTouchdowns !== undefined ? toSafeNumber(raw.receivingTouchdowns) : 0;
+
+                const fgPair = raw['__pair_fieldGoalsMade-fieldGoalAttempts']
+                    || parseMadeAttemptPair(raw['fieldGoalsMade-fieldGoalAttempts']);
+                const xpPair = raw['__pair_extraPointsMade-extraPointAttempts']
+                    || parseMadeAttemptPair(raw['extraPointsMade-extraPointAttempts']);
+
+                const fgMade = raw.fieldGoalsMade !== undefined ? toSafeNumber(raw.fieldGoalsMade) : fgPair.made;
+                const fgAtt = raw.fieldGoalAttempts !== undefined
+                    ? toSafeNumber(raw.fieldGoalAttempts)
+                    : (raw.fieldGoalsAttempted !== undefined ? toSafeNumber(raw.fieldGoalsAttempted) : fgPair.att);
+
+                const xpMade = raw.extraPointsMade !== undefined ? toSafeNumber(raw.extraPointsMade) : xpPair.made;
+                const xpAtt = raw.extraPointAttempts !== undefined
+                    ? toSafeNumber(raw.extraPointAttempts)
+                    : (raw.extraPointsAttempted !== undefined ? toSafeNumber(raw.extraPointsAttempted) : xpPair.att);
 
                 const stats = {
                     completions: toSafeNumber(raw.completions),
@@ -175,10 +224,10 @@ async function buildDraftAndWeeklyStats() {
                     receptions: toSafeNumber(raw.receptions),
                     receivingYards: toSafeNumber(raw.receivingYards),
                     receivingTouchdowns: recTds,
-                    fieldGoalsMade: toSafeNumber(raw.fieldGoalsMade),
-                    fieldGoalAttempts: toSafeNumber(raw.fieldGoalAttempts),
-                    extraPointsMade: toSafeNumber(raw.extraPointsMade),
-                    extraPointAttempts: toSafeNumber(raw.extraPointAttempts)
+                    fieldGoalsMade: fgMade,
+                    fieldGoalAttempts: fgAtt,
+                    extraPointsMade: xpMade,
+                    extraPointAttempts: xpAtt
                 };
 
                 const fantasyPoints = calculateFantasyPoints(position, stats);
@@ -210,7 +259,12 @@ async function buildDraftAndWeeklyStats() {
                 seasonTotals.receivingYards += stats.receivingYards;
                 seasonTotals.receivingTouchdowns += stats.receivingTouchdowns;
                 seasonTotals.fieldGoalsMade += stats.fieldGoalsMade;
+                seasonTotals.fieldGoalAttempts += stats.fieldGoalAttempts;
                 seasonTotals.extraPointsMade += stats.extraPointsMade;
+                seasonTotals.extraPointAttempts += stats.extraPointAttempts;
+                seasonTotals.totalKickingPoints += position === 'K'
+                    ? stats.fieldGoalsMade * 3 + stats.extraPointsMade
+                    : 0;
                 seasonTotals.fantasyPoints = Number((seasonTotals.fantasyPoints + fantasyPoints).toFixed(2));
             }
 
