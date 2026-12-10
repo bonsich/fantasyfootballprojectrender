@@ -349,7 +349,11 @@ function lobby() {
             <div class="player-name">${html(lg.leagueName)} <span class="pill">${html(lg.joinCode)}</span></div>
             <div class="player-detail">${html(lg.formatMode)} · ${lg.teamCount}/${lg.maxTeams} Teams · ${lg.started ? 'In Progress' : 'Open Lobby'}${lg.userJoined ? ' · Joined' : ''}</div>
           </div>
-          <button class="btn ${lg.isCurrent ? 'btn-primary' : ''}" data-action="switch-league" data-league-id="${html(lg.leagueId)}">${lg.isCurrent ? 'Active' : 'Switch'}</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+            <button class="btn ${lg.isCurrent ? 'btn-primary' : ''}" data-action="switch-league" data-league-id="${html(lg.leagueId)}">${lg.isCurrent ? 'Active' : 'Switch'}</button>
+            ${lg.userJoined ? `<button class="btn btn-ghost" data-action="leave-league" data-league-id="${html(lg.leagueId)}">Leave</button>` : ''}
+            ${lg.isCreator ? `<button class="btn btn-danger" data-action="delete-league" data-league-id="${html(lg.leagueId)}">Delete</button>` : ''}
+          </div>
         </div>`
         )
         .join('')
@@ -1401,6 +1405,50 @@ async function doAction(action, element) {
       notify(`Switched to "${state.leagueName}" (${state.joinCode})`);
     } catch (err) {
       notify('Switch league failed.');
+    }
+  } else if (action === 'leave-league') {
+    const leagueName = state.availableLeagues.find((lg) => lg.leagueId === element.dataset.leagueId)?.leagueName || 'this league';
+    if (!window.confirm(`Leave "${leagueName}"?`)) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/league/leave', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ leagueId: element.dataset.leagueId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || 'Could not leave league.');
+        return;
+      }
+      applyServerState(data.state);
+      render();
+      notify(`Left "${leagueName}".`);
+    } catch (err) {
+      notify('Leave league failed.');
+    }
+  } else if (action === 'delete-league') {
+    const leagueName = state.availableLeagues.find((lg) => lg.leagueId === element.dataset.leagueId)?.leagueName || 'this league';
+    if (!window.confirm(`Delete "${leagueName}" permanently?`)) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/league/delete', {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ leagueId: element.dataset.leagueId }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        notify(data.error || 'Could not delete league.');
+        return;
+      }
+      applyServerState(data.state);
+      render();
+      notify(`Deleted "${leagueName}".`);
+    } catch (err) {
+      notify('Delete league failed.');
     }
   } else if (action === 'switch-league-by-code') {
     const codeInput = document.querySelector('#lobby-join-code');

@@ -18,6 +18,10 @@ const initialSlotCounts = [1, 2, 2, 1, 1, 1, 6];
 
 app.use(express.json());
 
+app.get('/api/health', (req, res) => {
+  res.status(200).json({ ok: true, service: 'cache-money-fantasy-football' });
+});
+
 function readJsonFile(filePath, fallbackValue) {
   if (!fs.existsSync(filePath)) {
     return fallbackValue;
@@ -822,6 +826,7 @@ function buildClientState(session) {
 
   const availableLeagues = Array.from(leagues.values()).map((lg) => {
     const userJoined = session ? lg.teams.some((t) => String(t.ownerId) === String(session.userId)) : false;
+    const isCreator = Boolean(session && lg.commissionerUserId && String(lg.commissionerUserId) === String(session.userId));
     return {
       leagueId: lg.leagueId,
       joinCode: lg.joinCode,
@@ -833,6 +838,7 @@ function buildClientState(session) {
       started: lg.started,
       isCurrent: lg.leagueId === league.leagueId,
       userJoined: userJoined,
+      isCreator: isCreator,
     };
   });
 
@@ -979,6 +985,80 @@ app.post('/api/league/switch', (req, res) => {
 
   userActiveLeague.set(String(session.userId), targetLeague.leagueId);
   res.json({ state: buildClientState(session) });
+});
+
+app.post('/api/league/leave', (req, res) => {
+  const session = getSessionFromReq(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Please log in first.' });
+  }
+
+  const leagueId = String(req.body.leagueId || '').trim();
+  const league = leagueId && leagues.has(leagueId)
+    ? leagues.get(leagueId)
+    : getLeagueForUser(session.userId);
+
+  if (!league || !leagues.has(league.leagueId)) {
+    return res.status(404).json({ error: 'League not found.' });
+  }
+
+  const teamIndex = league.teams.findIndex((team) => String(team.ownerId) === String(session.userId));
+  if (teamIndex === -1) {
+    return res.status(400).json({ error: 'You are not a member of this league.' });
+  }
+
+  const removedTeam = league.teams.splice(teamIndex, 1)[0];
+  if (league.currentTurnTeamId === removedTeam.id) {
+    league.currentTurnTeamId = league.teams.length > 0
+      ? league.teams[Math.min(teamIndex, league.teams.length - 1)].id
+      : null;
+  }
+
+  const fallbackLeague = Array.from(leagues.values()).find((lg) =>
+    lg.leagueId !== league.leagueId && lg.teams.some((t) => String(t.ownerId) === String(session.userId))
+  );
+  if (fallbackLeague) {
+    userActiveLeague.set(String(session.userId), fallbackLeague.leagueId);
+  } else {
+    userActiveLeague.delete(String(session.userId));
+  }
+
+  res.json({
+    leftLeagueId: league.leagueId,
+    state: buildClientState(session),
+  });
+});
+
+app.post('/api/league/delete', (req, res) => {
+  const session = getSessionFromReq(req);
+  if (!session) {
+    return res.status(401).json({ error: 'Please log in first.' });
+  }
+
+  const leagueId = String(req.body.leagueId || '').trim();
+  const league = leagueId && leagues.has(leagueId)
+    ? leagues.get(leagueId)
+    : getLeagueForUser(session.userId);
+
+  if (!league || !leagues.has(league.leagueId)) {
+    return res.status(404).json({ error: 'League not found.' });
+  }
+
+  if (!league.commissionerUserId || String(league.commissionerUserId) !== String(session.userId)) {
+    return res.status(403).json({ error: 'Only the league creator can delete this league.' });
+  }
+
+  leagues.delete(league.leagueId);
+  for (const [userId, activeLeagueId] of userActiveLeague.entries()) {
+    if (activeLeagueId === league.leagueId) {
+      userActiveLeague.delete(userId);
+    }
+  }
+
+  res.json({
+    deletedLeagueId: league.leagueId,
+    state: buildClientState(session),
+  });
 });
 
 app.post('/api/league/create', (req, res) => {
@@ -1435,6 +1515,6 @@ app.use((req, res) => {
   res.sendFile(path.join(publicDirectory, 'index.html'));
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });
